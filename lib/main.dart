@@ -147,15 +147,44 @@ class _DashboardState extends State<Dashboard> {
     return '${months[t.month - 1]} ${t.day}, ${t.year}';
   }
 
-  Future<void> addFeed() async {
+  Future<void> addFeed() => _editFeed();
+
+  Future<void> _editFeed([Feed? original]) async {
+    final otherFeeds = feeds.where((feed) => feed != original).toList();
+    final dependentFeeds =
+        original != null && original.bottleTime == original.time
+            ? otherFeeds
+                .where((feed) => feed.bottleTime == original.bottleTime)
+                .toList()
+            : <Feed>[];
+    DateTime? latestTime;
+    for (final feed in dependentFeeds) {
+      if (latestTime == null || feed.time.isBefore(latestTime)) {
+        latestTime = feed.time;
+      }
+    }
     final result = await Navigator.of(context).push<Feed>(
       CupertinoPageRoute(
         fullscreenDialog: true,
-        builder: (_) => _FeedEditor(goal: goal, previousFeeds: feeds),
+        builder: (_) => _FeedEditor(
+          goal: goal,
+          previousFeeds: otherFeeds
+              .where((feed) => !dependentFeeds.contains(feed))
+              .toList(),
+          initial: original,
+          latestTime: latestTime,
+        ),
       ),
     );
     if (result == null || !mounted) return;
     setState(() {
+      if (original != null) feeds.remove(original);
+      if (original != null && original.bottleTime != result.bottleTime) {
+        feeds = feeds.map((feed) {
+          if (!dependentFeeds.contains(feed)) return feed;
+          return Feed(feed.time, feed.amount, bottleTime: result.bottleTime);
+        }).toList();
+      }
       feeds.add(result);
       feeds.sort((a, b) => b.time.compareTo(a.time));
     });
@@ -359,6 +388,7 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Widget _feedRow(Feed feed, DateTime now, _Palette palette) {
+    final reusedBottle = feed.bottleTime.isBefore(feed.time);
     final elapsed = now.difference(feed.bottleTime);
     final elapsedLabel = _elapsedLabel(elapsed);
     Future<void> requestDelete() async {
@@ -371,11 +401,11 @@ class _DashboardState extends State<Dashboard> {
         Flexible(
           child: _Panel(
             color: palette.blue,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Text(
               '${feed.amount} ml',
-              style: const TextStyle(
+              style: TextStyle(
+                color: CupertinoColors.label.resolveFrom(context),
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -.6,
@@ -389,7 +419,9 @@ class _DashboardState extends State<Dashboard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(clock(feed.time),
-                  style: _strong.copyWith(fontSize: 16)),
+                  style: _strong.copyWith(
+                      fontSize: 16,
+                      color: CupertinoColors.label.resolveFrom(context))),
               const SizedBox(height: 3),
               Text(date(feed.time),
                   style: TextStyle(color: palette.muted, fontSize: 13)),
@@ -400,7 +432,7 @@ class _DashboardState extends State<Dashboard> {
     );
     final bottleAge = DecoratedBox(
       decoration: BoxDecoration(
-        color: palette.mint,
+        color: reusedBottle ? palette.gold : palette.mint,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
@@ -428,17 +460,26 @@ class _DashboardState extends State<Dashboard> {
     return _SwipeToDelete(
       key: ObjectKey(feed),
       onDelete: requestDelete,
-      child: _Panel(
-        color: palette.surface,
-        padding: const EdgeInsets.all(14),
-        child: SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            children: [details, bottleAge],
+      child: Semantics(
+        label: reusedBottle ? 'Reused bottle' : null,
+        hint: 'Edit feeding',
+        child: CupertinoButton(
+          padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.circular(24),
+          onPressed: () => _editFeed(feed),
+          child: _Panel(
+            color: palette.surface,
+            padding: const EdgeInsets.all(14),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [details, bottleAge],
+              ),
+            ),
           ),
         ),
       ),
@@ -690,6 +731,7 @@ class _Palette {
   Color get surface => dark ? const Color(0xff302837) : const Color(0xfffffcf8);
   Color get mint => dark ? const Color(0xff293f38) : const Color(0xffdcf3e6);
   Color get blue => dark ? const Color(0xff303652) : const Color(0xffe9edff);
+  Color get gold => dark ? const Color(0xff4c4028) : const Color(0xfff5e9bd);
   Color get peach => dark ? const Color(0xff563b39) : const Color(0xffffe5da);
   Color get muted => dark ? const Color(0xffdbcfde) : const Color(0xff5f5265);
   Color get accent => dark ? const Color(0xffddc4ef) : const Color(0xff634972);
@@ -934,21 +976,35 @@ class _Editor extends StatelessWidget {
 }
 
 class _FeedEditor extends StatefulWidget {
-  const _FeedEditor({required this.goal, required this.previousFeeds});
+  const _FeedEditor({
+    required this.goal,
+    required this.previousFeeds,
+    this.initial,
+    this.latestTime,
+  });
   final int goal;
   final List<Feed> previousFeeds;
+  final Feed? initial;
+  final DateTime? latestTime;
 
   @override
   State<_FeedEditor> createState() => _FeedEditorState();
 }
 
 class _FeedEditorState extends State<_FeedEditor> {
-  late int amount = widget.goal;
-  late final int maxAmount = widget.goal * 2;
+  late int amount = widget.initial?.amount ?? widget.goal;
+  late final int maxAmount = math.max(widget.goal * 2, amount);
   static const int volumeStep = 10;
-  int get minAmount => math.min(widget.goal, volumeStep);
-  DateTime time = DateTime.now();
-  bool reuseBottle = false;
+  int get minAmount => math.min(
+      widget.initial?.amount ?? widget.goal, math.min(widget.goal, volumeStep));
+  late DateTime time = widget.initial?.time ?? DateTime.now();
+  late DateTime? reusedBottleTime = _initialBottleTime;
+
+  DateTime? get _initialBottleTime {
+    final initial = widget.initial;
+    if (initial == null || initial.bottleTime == initial.time) return null;
+    return initial.bottleTime;
+  }
 
   Feed? get previousFeed {
     Feed? previous;
@@ -962,7 +1018,7 @@ class _FeedEditorState extends State<_FeedEditor> {
   }
 
   Future<void> pickTime() async {
-    final latest = DateTime.now();
+    final latest = widget.latestTime ?? DateTime.now();
     var selected = time;
     final result = await showCupertinoModalPopup<DateTime>(
       context: context,
@@ -1004,7 +1060,13 @@ class _FeedEditorState extends State<_FeedEditor> {
     if (result != null && mounted) {
       setState(() {
         time = result;
-        if (previousFeed == null) reuseBottle = false;
+        if (reusedBottleTime != null) {
+          if (widget.initial == null) {
+            reusedBottleTime = previousFeed?.bottleTime;
+          } else if (reusedBottleTime!.isAfter(time)) {
+            reusedBottleTime = null;
+          }
+        }
       });
     }
   }
@@ -1134,11 +1196,11 @@ class _FeedEditorState extends State<_FeedEditor> {
     final previous = previousFeed;
 
     return _Editor(
-      title: 'Log a feed',
+      title: widget.initial == null ? 'Log a feed' : 'Edit feed',
       bottomAction: true,
       save: () => Navigator.pop(
         context,
-        Feed(time, amount, bottleTime: reuseBottle ? previous?.bottleTime : null),
+        Feed(time, amount, bottleTime: reusedBottleTime),
       ),
       child: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -1257,9 +1319,11 @@ class _FeedEditorState extends State<_FeedEditor> {
                       const Text('Reuse bottle', style: _strong),
                       const SizedBox(height: 4),
                       Text(
-                        previous == null
-                            ? 'No earlier feed to reuse'
-                            : 'Use the bottle from the previous feed',
+                        reusedBottleTime != null
+                            ? 'Using an earlier bottle'
+                            : previous == null
+                                ? 'No earlier feed to reuse'
+                                : 'Use the bottle from the previous feed',
                         style: TextStyle(color: palette.muted, fontSize: 13),
                       ),
                     ],
@@ -1269,10 +1333,13 @@ class _FeedEditorState extends State<_FeedEditor> {
                 Semantics(
                   label: 'Reuse bottle',
                   child: CupertinoSwitch(
-                    value: reuseBottle && previous != null,
-                    onChanged: previous == null
+                    value: reusedBottleTime != null,
+                    onChanged: previous == null && reusedBottleTime == null
                         ? null
-                        : (value) => setState(() => reuseBottle = value),
+                        : (value) => setState(() {
+                              reusedBottleTime =
+                                  value ? previous?.bottleTime : null;
+                            }),
                   ),
                 ),
               ],

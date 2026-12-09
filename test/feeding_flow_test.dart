@@ -70,6 +70,46 @@ void main() {
         .map((text) => text.data);
     expect(labels, hasLength(3));
     expect(labels.toSet(), hasLength(1));
+    expect(find.bySemanticsLabel(RegExp('Reused bottle')), findsNWidgets(2));
+  });
+
+  testWidgets('editing first use updates the bottle age of later feeds',
+      (tester) async {
+    const firstUse = '2025-01-01T12:00:00.000';
+    const laterFeed = '2025-01-01T13:00:00.000';
+    SharedPreferences.setMockInitialValues({
+      'feeds': '[{"time":"$laterFeed","amount":45,"bottleTime":"$firstUse"},'
+          '{"time":"$firstUse","amount":90}]',
+    });
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    final entry = find.text('90 ml');
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit feed'), findsOneWidget);
+    expect(entry, findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Increase by 10 ml'));
+    final clock = find.byIcon(CupertinoIcons.clock);
+    await tester.ensureVisible(clock);
+    await tester.tap(clock);
+    await tester.pumpAndSettle();
+    final corrected = DateTime(2025, 1, 1, 11, 30);
+    tester
+        .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+        .onDateTimeChanged(corrected);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final feeds = jsonDecode(prefs.getString('feeds')!) as List;
+    expect(feeds, [
+      {'time': laterFeed, 'amount': 45, 'bottleTime': corrected.toIso8601String()},
+      {'time': corrected.toIso8601String(), 'amount': 100},
+    ]);
   });
 
   testWidgets('changes the goal period with the settings wheel',
