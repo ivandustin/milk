@@ -8,7 +8,10 @@
 
 ## Visual design
 
+- Use a modern, flat design style.
+- Prioritize a clear, intuitive user experience with simple interactions and accessible controls.
 - Use a soft pastel palette with warm cream, pale blue, mint, and peach. Keep text readable.
+- Support light and dark themes based on the system setting, with readable contrast in both.
 - Make extensive use of Flutter graphics and gentle animations, while keeping essential labels and controls accessible.
 - Design dedicated visuals and controls for each input, such as a bottle for volume and a clock for time.
 
