@@ -363,8 +363,10 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Widget _feedRow(Feed feed, DateTime now, _Palette palette) {
-    final left = feed.time.add(Duration(hours: expiry)).difference(now);
-    final minutes = math.max(1, (left.inSeconds / 60).ceil());
+    final expiryWindow = Duration(hours: expiry);
+    final elapsed = now.difference(feed.time);
+    final left = expiryWindow - elapsed;
+    final elapsedLabel = _elapsedLabel(elapsed);
     Future<void> requestDelete() async {
       if (await confirmDeleteFeed(feed)) await deleteFeed(feed);
     }
@@ -374,35 +376,140 @@ class _DashboardState extends State<Dashboard> {
       onDelete: requestDelete,
       child: _Panel(
         color: palette.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 21),
-        child: Row(children: [
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text('${feed.amount} ml', style: _strong),
-                Text('${date(feed.time)} · ${clock(feed.time)}',
-                    style: TextStyle(fontSize: 13, color: palette.muted)),
-              ])),
-          const SizedBox(width: 6),
-          DecoratedBox(
-            decoration: BoxDecoration(
-                color: left <= Duration.zero ? palette.peach : palette.mint,
-                borderRadius: BorderRadius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Text(
-                  left <= Duration.zero
-                      ? 'Expired'
-                      : '${minutes ~/ 60}h ${minutes % 60}m left',
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                Text(
+                  '${feed.amount} ml',
                   style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600)),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.6,
+                  ),
+                ),
+                _BottleExpiryBadge(left: left, window: expiryWindow),
+              ],
             ),
-          ),
-        ]),
+            const SizedBox(height: 10),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                Text(
+                  elapsedLabel,
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '${date(feed.time)} · ${clock(feed.time)}',
+                  style: TextStyle(color: palette.muted, fontSize: 13),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+String _elapsedLabel(Duration elapsed) {
+  if (elapsed.inMinutes < 1) return 'Just now';
+  if (elapsed.inHours < 1) return '${elapsed.inMinutes} min ago';
+  if (elapsed.inDays < 1)
+    return '${elapsed.inHours}h ${elapsed.inMinutes % 60}m ago';
+  return '${elapsed.inDays}d ${elapsed.inHours % 24}h ago';
+}
+
+class _BottleExpiryBadge extends StatelessWidget {
+  const _BottleExpiryBadge({required this.left, required this.window});
+
+  final Duration left;
+  final Duration window;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _Palette(context);
+    final expired = left <= Duration.zero;
+    final expiresSoon = !expired && left <= const Duration(minutes: 30);
+    final minutes =
+        (left.inMicroseconds / Duration.microsecondsPerMinute).ceil();
+    final time =
+        minutes < 60 ? '$minutes min' : '${minutes ~/ 60}h ${minutes % 60}m';
+    final status = expired ? 'Expired' : '$time left';
+    final fraction =
+        (left.inMicroseconds / window.inMicroseconds).clamp(0.0, 1.0);
+    final color = expired || expiresSoon
+        ? (palette.dark ? const Color(0xffffbeb0) : const Color(0xff873831))
+        : palette.accent;
+
+    return Semantics(
+      label: 'Bottle timer: $status',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: expired || expiresSoon ? palette.peach : palette.mint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (expired)
+                Icon(CupertinoIcons.clock, size: 16, color: color)
+              else
+                CustomPaint(
+                  size: const Size.square(16),
+                  painter: _ExpiryRing(fraction, color),
+                ),
+              const SizedBox(width: 6),
+              Text(status,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpiryRing extends CustomPainter {
+  const _ExpiryRing(this.fraction, this.color);
+
+  final double fraction;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = (Offset.zero & size).deflate(1);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawOval(bounds, stroke..color = color.withValues(alpha: .24));
+    canvas.drawArc(bounds, -math.pi / 2, fraction * 2 * math.pi, false,
+        stroke..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_ExpiryRing oldDelegate) =>
+      oldDelegate.fraction != fraction || oldDelegate.color != color;
 }
 
 class _SwipeToDelete extends StatefulWidget {
@@ -467,29 +574,40 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
 
   @override
   Widget build(BuildContext context) {
+    final background = _Palette(context).surface;
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Stack(children: [
-        const Positioned.fill(child: ColoredBox(color: _deleteRed)),
-        Positioned(
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: _revealWidth,
-          child: ExcludeSemantics(
-            excluding: !_open || _dragging,
-            child: CupertinoButton(
-              color: _deleteRed,
-              borderRadius: BorderRadius.zero,
-              padding: EdgeInsets.zero,
-              onPressed: _open && !_dragging ? widget.onDelete : null,
-              disabledColor: _deleteRed,
-              child: const Text(
-                'Delete',
-                style: TextStyle(
-                    color: CupertinoColors.white, fontWeight: FontWeight.w700),
+        Positioned.fill(child: ColoredBox(color: background)),
+        Positioned.fill(
+          child: ClipRect(
+            clipper:
+                _DeleteRevealClipper(_reveal, _revealWidth + _stretchLimit),
+            child: Stack(children: [
+              const Positioned.fill(child: ColoredBox(color: _deleteRed)),
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: _revealWidth,
+                child: ExcludeSemantics(
+                  excluding: !_open || _dragging,
+                  child: CupertinoButton(
+                    color: _deleteRed,
+                    borderRadius: BorderRadius.zero,
+                    padding: EdgeInsets.zero,
+                    onPressed: _open && !_dragging ? widget.onDelete : null,
+                    disabledColor: _deleteRed,
+                    child: const Text(
+                      'Delete',
+                      style: TextStyle(
+                          color: CupertinoColors.white,
+                          fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ]),
           ),
         ),
         GestureDetector(
@@ -531,6 +649,24 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
       ]),
     );
   }
+}
+
+class _DeleteRevealClipper extends CustomClipper<Rect> {
+  _DeleteRevealClipper(this.reveal, this.maxWidth) : super(reclip: reveal);
+
+  final Animation<double> reveal;
+  final double maxWidth;
+
+  @override
+  Rect getClip(Size size) {
+    final width =
+        reveal.value.clamp(0.0, math.min(size.width, maxWidth)).toDouble();
+    return Rect.fromLTWH(size.width - width, 0, width, size.height);
+  }
+
+  @override
+  bool shouldReclip(_DeleteRevealClipper oldClipper) =>
+      reveal != oldClipper.reveal || maxWidth != oldClipper.maxWidth;
 }
 
 double _pageInset(BuildContext context) {
