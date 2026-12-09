@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#fff7ef">
+  <meta name="description" content="A gentle place to track milk feeds, bottle freshness, and daily progress.">
+  <title>Little Sips</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #fff7ef;
+      --ink: #211c27;
+      --accent: #634972;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #211c27;
+        --ink: #fff7ef;
+        --accent: #ddc4ef;
+      }
+    }
+    body { margin: 0; background: var(--background); }
+    #startup {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 16px;
+      background: var(--background);
+      color: var(--ink);
+      font: 800 20px system-ui, sans-serif;
+      letter-spacing: -.4px;
+    }
+    #startup-mascot {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      animation: hop 1.4s ease-in-out infinite;
+      transform-origin: center bottom;
+    }
+    #startup-mascot::before {
+      content: "";
+      position: absolute;
+      left: 10px;
+      top: 15px;
+      width: 52px;
+      height: 52px;
+      background: #a6ded0;
+      border-radius: 12% 54% 54% 54%;
+      transform: rotate(45deg);
+    }
+    #startup-mascot i {
+      position: absolute;
+      top: 41px;
+      left: 25px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #32464d;
+      box-shadow: 18px 0 #32464d, 0 7px #d27480, 18px 7px #d27480;
+    }
+    #startup-mascot::after {
+      content: "";
+      position: absolute;
+      left: 30px;
+      top: 46px;
+      width: 12px;
+      height: 10px;
+      background: radial-gradient(ellipse 3px 2px at 50% 75%, #d27480 95%, transparent), #32464d;
+      border-radius: 2px 2px 8px 8px;
+    }
+    @keyframes hop {
+      0%, 100% { transform: scale(1.11, .87); }
+      12%, 88% { transform: translateY(0); }
+      50% { transform: translateY(-16px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #startup-mascot { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="startup" role="status" aria-label="Little Sips, loading">
+    <div id="startup-mascot" aria-hidden="true"><i></i></div>
+    <span aria-hidden="true">Little Sips</span>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', () => {
+      document.getElementById('startup')?.remove();
+    }, { once: true });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

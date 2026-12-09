@@ -1,0 +1,48 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:little_sips/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('adjusts and saves a feed from the bottle editor',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log a feed'));
+    await tester.pumpAndSettle();
+
+    final bottle = find.bySemanticsLabel('Bottle volume');
+    expect(find.text('90 ml'), findsOneWidget);
+    await tester.dragFrom(tester.getCenter(bottle), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(find.text('90 ml'), findsNothing);
+
+    await tester.tap(find.byIcon(CupertinoIcons.clock));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoDatePicker), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No feeds logged yet'), findsNothing);
+    expect((await SharedPreferences.getInstance()).getString('feeds'),
+        contains('amount'));
+  });
+  testWidgets('changes the goal period with the settings wheel',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.slider_horizontal_3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.chevron_up_chevron_down).at(1));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CupertinoPicker), const Offset(0, -43));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getDouble('hours'), 3);
+  });
+}
