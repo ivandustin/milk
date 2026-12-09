@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('adjusts and saves a feed from the bottle editor',
       (tester) async {
+    await tester.binding.setSurfaceSize(const Size(375, 667));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
@@ -18,9 +20,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('90 ml'), findsNothing);
 
+    await tester.ensureVisible(find.byIcon(CupertinoIcons.clock));
     await tester.tap(find.byIcon(CupertinoIcons.clock));
     await tester.pumpAndSettle();
-    expect(find.byType(CupertinoDatePicker), findsOneWidget);
+    final picker = find.byType(CupertinoDatePicker);
+    expect(tester.getSize(picker).height, greaterThan(250));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -69,5 +75,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(row, findsNothing);
     expect((await SharedPreferences.getInstance()).getString('feeds'), '[]');
+  });
+  testWidgets('swipes down to close editors without saving', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    for (final (entry, content) in [
+      (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
+      (
+        find.byIcon(CupertinoIcons.slider_horizontal_3),
+        find.text('Bottle freshness')
+      ),
+    ]) {
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      await tester.drag(content, const Offset(0, 160));
+      await tester.pumpAndSettle();
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Feeding history'), findsOneWidget);
+    }
   });
 }

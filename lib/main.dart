@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -179,11 +180,15 @@ class _DashboardState extends State<Dashboard> {
         actions: [
           CupertinoDialogAction(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Text('Cancel'))),
           CupertinoDialogAction(
               isDestructiveAction: true,
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete')),
+              child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Text('Delete'))),
         ],
       ),
     );
@@ -369,7 +374,7 @@ class _DashboardState extends State<Dashboard> {
       onDelete: requestDelete,
       child: _Panel(
         color: palette.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 21),
         child: Row(children: [
           Expanded(
               child: Column(
@@ -411,67 +416,101 @@ class _SwipeToDelete extends StatefulWidget {
   State<_SwipeToDelete> createState() => _SwipeToDeleteState();
 }
 
-class _SwipeToDeleteState extends State<_SwipeToDelete> {
+class _SwipeToDeleteState extends State<_SwipeToDelete>
+    with SingleTickerProviderStateMixin {
   static const double _revealWidth = 96;
-  double _offset = 0;
+  static const double _stretchLimit = 20;
+  static const _deleteRed = Color(0xffb72d43);
+  static final _spring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 340,
+    ratio: .55,
+  );
+  late final _reveal = AnimationController.unbounded(vsync: this);
+
+  double _dragDistance = 0;
   bool _dragging = false;
   bool _open = false;
 
-  void _settle(bool open) {
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  void _settle(bool open, [double velocity = 0]) {
     setState(() {
       _open = open;
       _dragging = false;
-      _offset = open ? -_revealWidth : 0;
     });
+    final target = open ? _revealWidth : 0.0;
+    if (MediaQuery.disableAnimationsOf(context) || _reveal.value == target) {
+      _reveal.value = target;
+      return;
+    }
+    _reveal.animateWith(ScrollSpringSimulation(
+      _spring,
+      _reveal.value,
+      target,
+      velocity.clamp(-1200.0, 1200.0),
+      tolerance: const Tolerance(distance: .2, velocity: 5),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final duration = _dragging || MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Stack(children: [
-        if (_offset < 0 || _open)
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: _revealWidth,
-            child: ExcludeSemantics(
-              excluding: !_open || _dragging,
-              child: CupertinoButton(
-                color: const Color(0xffb72d43),
-                borderRadius: BorderRadius.zero,
-                padding: EdgeInsets.zero,
-                onPressed: _open && !_dragging ? widget.onDelete : null,
-                disabledColor: const Color(0xffb72d43),
-                child: const Text(
-                  'Delete',
-                  style: TextStyle(
-                      color: CupertinoColors.white,
-                      fontWeight: FontWeight.w700),
-                ),
+        const Positioned.fill(child: ColoredBox(color: _deleteRed)),
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: _revealWidth,
+          child: ExcludeSemantics(
+            excluding: !_open || _dragging,
+            child: CupertinoButton(
+              color: _deleteRed,
+              borderRadius: BorderRadius.zero,
+              padding: EdgeInsets.zero,
+              onPressed: _open && !_dragging ? widget.onDelete : null,
+              disabledColor: _deleteRed,
+              child: const Text(
+                'Delete',
+                style: TextStyle(
+                    color: CupertinoColors.white, fontWeight: FontWeight.w700),
               ),
             ),
           ),
+        ),
         GestureDetector(
           behavior: HitTestBehavior.deferToChild,
-          onHorizontalDragStart: (_) => setState(() => _dragging = true),
-          onHorizontalDragUpdate: (details) => setState(() {
-            _offset = (_offset + details.delta.dx).clamp(-_revealWidth, 0.0);
-          }),
+          onHorizontalDragStart: (_) {
+            _reveal.stop();
+            _dragDistance =
+                _reveal.value.clamp(0.0, _revealWidth + _stretchLimit);
+            setState(() => _dragging = true);
+          },
+          onHorizontalDragUpdate: (details) {
+            _dragDistance = math.max(0, _dragDistance - details.delta.dx);
+            final excess = math.max(0, _dragDistance - _revealWidth);
+            _reveal.value = math.min(_dragDistance, _revealWidth) +
+                _stretchLimit * excess / (excess + 42);
+          },
           onHorizontalDragCancel: () => _settle(_open),
           onHorizontalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            _settle(velocity < -250 ||
-                (velocity <= 250 && _offset < -_revealWidth / 2));
+            final velocity = -(details.primaryVelocity ?? 0);
+            final projected = _reveal.value + velocity * .10;
+            _settle(projected >= _revealWidth / 2, velocity);
           },
-          child: AnimatedContainer(
-            duration: duration,
-            curve: Curves.easeOut,
-            transform: Matrix4.translationValues(_offset, 0, 0),
+          child: AnimatedBuilder(
+            animation: _reveal,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(
+                  -_reveal.value.clamp(0.0, _revealWidth + _stretchLimit), 0),
+              child: child,
+            ),
             child: Semantics(
               customSemanticsActions: {
                 const CustomSemanticsAction(label: 'Delete feeding'):
@@ -561,7 +600,8 @@ class _Control extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CupertinoButton(
-        padding: const EdgeInsets.all(11),
+        minimumSize: const Size(48, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
         onPressed: onPressed,
         child: Icon(icon, semanticLabel: label, size: 21),
       );
@@ -575,7 +615,7 @@ class _LogFeedAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = _Palette(context);
-    const size = 50.0;
+    const size = 56.0;
     return CupertinoButton(
       padding: EdgeInsets.zero,
       borderRadius: BorderRadius.circular(size / 2),
@@ -605,7 +645,8 @@ class _PrimaryAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = _Palette(context);
     return CupertinoButton(
-      padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 12),
+      minimumSize: const Size(48, 56),
+      padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
       color: palette.accent,
       borderRadius: BorderRadius.circular(17),
       onPressed: onPressed,
@@ -622,6 +663,101 @@ class _PrimaryAction extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SwipeDown extends StatefulWidget {
+  const _SwipeDown({required this.child, this.dismissFromScroll = false});
+
+  final Widget child;
+  final bool dismissFromScroll;
+
+  @override
+  State<_SwipeDown> createState() => _SwipeDownState();
+}
+
+class _SwipeDownState extends State<_SwipeDown> {
+  double _offset = 0;
+  double _pull = 0;
+  bool _dragging = false;
+
+  void _reset() => setState(() {
+        _offset = 0;
+        _dragging = false;
+      });
+
+  bool _onScroll(ScrollNotification notification) {
+    if (!widget.dismissFromScroll ||
+        notification.metrics.axis != Axis.vertical ||
+        notification.depth != 0) {
+      return false;
+    }
+    if (notification is ScrollStartNotification) {
+      _pull = 0;
+    } else if (notification is ScrollUpdateNotification &&
+        notification.dragDetails != null) {
+      _pull = math.max(0,
+          notification.metrics.minScrollExtent - notification.metrics.pixels);
+    } else if (notification is OverscrollNotification &&
+        notification.dragDetails != null &&
+        notification.overscroll < 0) {
+      _pull -= notification.overscroll;
+    }
+    if (_pull >= 64 && ModalRoute.of(context)?.isCurrent == true) {
+      _pull = 0;
+      Navigator.pop(context);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) => setState(() => _dragging = true),
+        onVerticalDragUpdate: (details) => setState(() {
+          _offset = math.max(0, _offset + details.delta.dy);
+        }),
+        onVerticalDragCancel: _reset,
+        onVerticalDragEnd: (details) {
+          if (_offset >= 72 ||
+              (_offset >= 16 && (details.primaryVelocity ?? 0) > 500)) {
+            Navigator.pop(context);
+          } else {
+            _reset();
+          }
+        },
+        child: AnimatedContainer(
+          duration: _dragging || MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          transform: Matrix4.translationValues(0, _offset, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                key: const ValueKey('sheet-drag-handle'),
+                width: double.infinity,
+                height: 24,
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _Palette(context).muted.withValues(alpha: .4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+              Flexible(
+                  child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: widget.child,
+              )),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Editor extends StatelessWidget {
@@ -641,35 +777,37 @@ class _Editor extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      _pageInset(context), 12, _pageInset(context), 12),
-                  child: Row(children: [
-                    _Control(
-                        icon: CupertinoIcons.xmark,
-                        label: 'Cancel',
-                        onPressed: () => Navigator.pop(context)),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(title, style: _section)),
-                    if (!bottomAction)
-                      _PrimaryAction(label: 'Save', onPressed: save),
-                  ]),
-                ),
-                Expanded(child: child),
-                if (bottomAction)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        _pageInset(context), 12, _pageInset(context), 20),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: _PrimaryAction(
-                          label: 'Save',
-                          icon: CupertinoIcons.check_mark,
-                          onPressed: save),
+              child: _SwipeDown(
+                  dismissFromScroll: true,
+                  child: Column(children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          _pageInset(context), 12, _pageInset(context), 12),
+                      child: Row(children: [
+                        _Control(
+                            icon: CupertinoIcons.xmark,
+                            label: 'Cancel',
+                            onPressed: () => Navigator.pop(context)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(title, style: _section)),
+                        if (!bottomAction)
+                          _PrimaryAction(label: 'Save', onPressed: save),
+                      ]),
                     ),
-                  ),
-              ]),
+                    Expanded(child: child),
+                    if (bottomAction)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                            _pageInset(context), 12, _pageInset(context), 20),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: _PrimaryAction(
+                              label: 'Save',
+                              icon: CupertinoIcons.check_mark,
+                              onPressed: save),
+                        ),
+                      ),
+                  ])),
             ),
           ),
         ),
@@ -690,7 +828,48 @@ class _FeedEditorState extends State<_FeedEditor> {
   static const int volumeStep = 10;
   int get minAmount => math.min(widget.goal, volumeStep);
   DateTime time = DateTime.now();
-  bool pickingTime = false;
+  Future<void> pickTime() async {
+    final latest = DateTime.now();
+    var selected = time;
+    final result = await showCupertinoModalPopup<DateTime>(
+      context: context,
+      semanticsDismissible: true,
+      builder: (context) => Container(
+        width: math.min(MediaQuery.sizeOf(context).width, 480),
+        height: math.min(MediaQuery.sizeOf(context).height * .82, 420),
+        decoration: BoxDecoration(
+          color: _Palette(context).surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: _SwipeDown(
+              child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+              child: Row(children: [
+                _Control(
+                    icon: CupertinoIcons.xmark,
+                    label: 'Cancel',
+                    onPressed: () => Navigator.pop(context)),
+                const Expanded(child: Text('Feeding time', style: _section)),
+                _PrimaryAction(
+                    label: 'Done',
+                    onPressed: () => Navigator.pop(context, selected)),
+              ]),
+            ),
+            Expanded(
+                child: CupertinoDatePicker(
+              initialDateTime: time,
+              maximumDate: latest,
+              onDateTimeChanged: (value) => selected = value,
+            )),
+          ])),
+        ),
+      ),
+    );
+    if (result != null && mounted) setState(() => time = result);
+  }
 
   void changeAmount(int next) =>
       setState(() => amount = next.clamp(minAmount, maxAmount));
@@ -847,8 +1026,8 @@ class _FeedEditorState extends State<_FeedEditor> {
             color: palette.surface,
             padding: EdgeInsets.zero,
             child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              onPressed: () => setState(() => pickingTime = !pickingTime),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+              onPressed: pickTime,
               child: Row(children: [
                 const Icon(CupertinoIcons.clock, size: 21),
                 const SizedBox(width: 12),
@@ -865,28 +1044,10 @@ class _FeedEditorState extends State<_FeedEditor> {
                     ),
                   ],
                 )),
-                Icon(
-                    pickingTime
-                        ? CupertinoIcons.chevron_up
-                        : CupertinoIcons.chevron_down,
-                    size: 16),
+                const Icon(CupertinoIcons.chevron_right, size: 16),
               ]),
             ),
           ),
-          if (pickingTime) ...[
-            const SizedBox(height: 12),
-            _Panel(
-              color: palette.surface,
-              padding: EdgeInsets.zero,
-              child: SizedBox(
-                  height: 196,
-                  child: CupertinoDatePicker(
-                    initialDateTime: time,
-                    maximumDate: DateTime.now(),
-                    onDateTimeChanged: (value) => setState(() => time = value),
-                  )),
-            ),
-          ],
         ]),
       ),
     );
@@ -1044,7 +1205,8 @@ class _SettingsEditorState extends State<_SettingsEditor> {
           top: false,
           child: SizedBox(
             width: 480,
-            child: Column(
+            child: _SwipeDown(
+                child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
@@ -1075,7 +1237,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
                   ),
                 ),
               ],
-            ),
+            )),
           ),
         ),
       ),
