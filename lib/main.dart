@@ -265,7 +265,7 @@ class _DashboardState extends State<Dashboard> {
                                     TextSpan(
                                         text: remaining < 0
                                             ? ' ml above goal'
-                                            : ' ml left',
+                                            : ' ml to tracking goal',
                                         style: const TextStyle(
                                             fontSize: 16, letterSpacing: 0))
                                   ],
@@ -309,7 +309,7 @@ class _DashboardState extends State<Dashboard> {
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
-                                    'Time-adjusted estimate for tracking. Babies’ needs vary.',
+                                    'Time-adjusted estimate. Babies’ needs vary.',
                                     style: TextStyle(
                                         fontSize: 13, color: palette.muted)),
                               ],
@@ -419,12 +419,12 @@ class _SwipeToDelete extends StatefulWidget {
 class _SwipeToDeleteState extends State<_SwipeToDelete>
     with SingleTickerProviderStateMixin {
   static const double _revealWidth = 96;
-  static const double _stretchLimit = 20;
+  static const double _stretchLimit = 8;
   static const _deleteRed = Color(0xffb72d43);
   static final _spring = SpringDescription.withDampingRatio(
     mass: 1,
-    stiffness: 340,
-    ratio: .55,
+    stiffness: 390,
+    ratio: .75,
   );
   late final _reveal = AnimationController.unbounded(vsync: this);
 
@@ -448,11 +448,19 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
       _reveal.value = target;
       return;
     }
+    if (!open) {
+      _reveal.animateTo(
+        0,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
     _reveal.animateWith(ScrollSpringSimulation(
       _spring,
       _reveal.value,
       target,
-      velocity.clamp(-1200.0, 1200.0),
+      velocity.clamp(-550.0, 550.0),
       tolerance: const Tolerance(distance: .2, velocity: 5),
     ));
   }
