@@ -38,6 +38,10 @@
       font: 800 20px system-ui, sans-serif;
       letter-spacing: -.4px;
     }
+    @media (prefers-reduced-motion: no-preference) {
+      #startup svg { animation: pip-float .95s ease-in-out infinite alternate; }
+    }
+    @keyframes pip-float { to { transform: translateY(-5px); } }
   </style>
 </head>
 <body>

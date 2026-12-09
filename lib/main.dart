@@ -669,8 +669,36 @@ const _section =
     TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -.4);
 const _strong = TextStyle(fontWeight: FontWeight.w700);
 
-class _LoadingScreen extends StatelessWidget {
+class _LoadingScreen extends StatefulWidget {
   const _LoadingScreen();
+
+  @override
+  State<_LoadingScreen> createState() => _LoadingScreenState();
+}
+
+class _LoadingScreenState extends State<_LoadingScreen>
+    with SingleTickerProviderStateMixin {
+  late final _float = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _float.stop();
+      _float.value = 0;
+    } else if (!_float.isAnimating) {
+      _float.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _float.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -682,7 +710,15 @@ class _LoadingScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SvgPicture.asset('web/art/pip.svg', width: 80, height: 80),
+            AnimatedBuilder(
+              animation: _float,
+              builder: (context, child) => Transform.translate(
+                offset:
+                    Offset(0, -5 * Curves.easeInOut.transform(_float.value)),
+                child: child,
+              ),
+              child: SvgPicture.asset('web/art/pip.svg', width: 80, height: 80),
+            ),
             const SizedBox(height: 16),
             const Text('Little Sips', style: _section),
           ],
