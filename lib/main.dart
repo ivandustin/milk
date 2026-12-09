@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const LittleSips());
@@ -509,7 +510,7 @@ class _LoadingScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const _LoadingMascot(),
+            SvgPicture.asset('web/art/pip.svg', width: 80, height: 80),
             const SizedBox(height: 16),
             const Text('Little Sips', style: _section),
           ],
@@ -517,107 +518,6 @@ class _LoadingScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LoadingMascot extends StatefulWidget {
-  const _LoadingMascot();
-
-  @override
-  State<_LoadingMascot> createState() => _LoadingMascotState();
-}
-
-class _LoadingMascotState extends State<_LoadingMascot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pulse.stop();
-      _pulse.value = 0;
-    } else if (!_pulse.isAnimating) {
-      _pulse.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return AnimatedBuilder(
-      animation: _pulse,
-      child: const CustomPaint(size: Size.square(72), painter: _DropFace()),
-      builder: (context, child) {
-        if (still) return child!;
-        final phase = _pulse.value;
-        final flight = ((phase - .12) / .76).clamp(0.0, 1.0);
-        final lift = 16 * 4 * flight * (1 - flight);
-        final squash = 1 - (math.min(phase, 1 - phase) / .12).clamp(0.0, 1.0);
-        return Transform.translate(
-          offset: Offset(0, -lift),
-          child: Transform.scale(
-            scaleX: 1 + .11 * squash,
-            scaleY: 1 - .13 * squash,
-            alignment: Alignment.bottomCenter,
-            child: child,
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _DropFace extends CustomPainter {
-  const _DropFace();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 72, size.height / 72);
-    final drop = Path()
-      ..moveTo(36, 4)
-      ..cubicTo(31, 16, 10, 31, 10, 47)
-      ..cubicTo(10, 75, 62, 75, 62, 47)
-      ..cubicTo(62, 31, 41, 16, 36, 4)
-      ..close();
-    canvas.drawPath(drop, Paint()..color = const Color(0xffa6ded0));
-    final ink = Paint()..color = const Color(0xff32464d);
-    final blush = Paint()..color = const Color(0xffd27480);
-    final smile = Path()
-      ..moveTo(30, 46)
-      ..quadraticBezierTo(36, 49, 42, 46)
-      ..quadraticBezierTo(41, 56, 36, 56)
-      ..quadraticBezierTo(31, 56, 30, 46)
-      ..close();
-    canvas.drawPath(smile, ink);
-    canvas.drawOval(
-        Rect.fromCenter(center: const Offset(36, 53), width: 5, height: 3),
-        blush);
-    for (final x in [26.0, 46.0]) {
-      canvas.drawOval(
-          Rect.fromCenter(center: Offset(x, 49), width: 7, height: 4), blush);
-      canvas.drawPath(
-        Path()
-          ..moveTo(x - 3, 43)
-          ..quadraticBezierTo(x, 38, x + 3, 43),
-        ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DropFace oldDelegate) => false;
 }
 
 class _Palette {

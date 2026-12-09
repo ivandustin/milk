@@ -38,57 +38,18 @@
       font: 800 20px system-ui, sans-serif;
       letter-spacing: -.4px;
     }
-    #startup-mascot {
-      position: relative;
-      width: 72px;
-      height: 72px;
-      animation: hop 1.4s ease-in-out infinite;
-      transform-origin: center bottom;
-    }
-    #startup-mascot::before {
-      content: "";
-      position: absolute;
-      left: 10px;
-      top: 15px;
-      width: 52px;
-      height: 52px;
-      background: #a6ded0;
-      border-radius: 12% 54% 54% 54%;
-      transform: rotate(45deg);
-    }
-    #startup-mascot i {
-      position: absolute;
-      top: 41px;
-      left: 25px;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: #32464d;
-      box-shadow: 18px 0 #32464d, 0 7px #d27480, 18px 7px #d27480;
-    }
-    #startup-mascot::after {
-      content: "";
-      position: absolute;
-      left: 30px;
-      top: 46px;
-      width: 12px;
-      height: 10px;
-      background: radial-gradient(ellipse 3px 2px at 50% 75%, #d27480 95%, transparent), #32464d;
-      border-radius: 2px 2px 8px 8px;
-    }
-    @keyframes hop {
-      0%, 100% { transform: scale(1.11, .87); }
-      12%, 88% { transform: translateY(0); }
-      50% { transform: translateY(-16px); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #startup-mascot { animation: none; }
-    }
   </style>
 </head>
 <body>
   <div id="startup" role="status" aria-label="Little Sips, loading">
-    <div id="startup-mascot" aria-hidden="true"><i></i></div>
+    <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" aria-hidden="true" viewBox="0 0 96 96">
+      <path fill="#fff" stroke="#e3d5e7" stroke-width="1.5" d="M49 14c6 0 8 10 17 20 9 10 15 19 15 31 0 15-13 25-33 25S15 80 15 65c0-12 6-21 15-31 9-10 13-20 19-20Z"/>
+      <g fill="#503b60">
+        <circle cx="38" cy="59" r="2.5"/>
+        <circle cx="58" cy="59" r="2.5"/>
+      </g>
+      <path d="M44 63q4 5 8 0" fill="none" stroke="#503b60" stroke-linecap="round" stroke-width="2"/>
+    </svg>
     <span aria-hidden="true">Little Sips</span>
   </div>
   <script>
