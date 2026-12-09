@@ -226,137 +226,126 @@ class _DashboardState extends State<Dashboard> {
       child: SafeArea(
         child: !loaded
             ? const _LoadingScreen()
-            : Stack(
-                fit: StackFit.expand,
-                children: [
-                  SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
-                    padding: EdgeInsets.fromLTRB(inset, 32, inset, 120),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1000),
-                        child: LayoutBuilder(builder: (context, constraints) {
-                          final intake = _Panel(
-                            color: palette.mint,
-                            child: Column(
+            : SingleChildScrollView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                padding: EdgeInsets.fromLTRB(inset, 32, inset, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1000),
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      final intake = _Panel(
+                        color: palette.mint,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              const Expanded(
+                                  child: Text('Intake goal', style: _section)),
+                              _Control(
+                                  icon: CupertinoIcons.slider_horizontal_3,
+                                  label: 'Settings',
+                                  onPressed: settings),
+                            ]),
+                            Text('Last $hoursLabel hours',
+                                style: TextStyle(color: palette.muted)),
+                            const SizedBox(height: 20),
+                            Text.rich(TextSpan(
+                              text: '${remaining.abs()}',
+                              style: const TextStyle(
+                                  fontSize: 46,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -2),
+                              children: [
+                                TextSpan(
+                                    text: remaining < 0
+                                        ? ' ml above goal'
+                                        : ' ml to tracking goal',
+                                    style: const TextStyle(
+                                        fontSize: 16, letterSpacing: 0))
+                              ],
+                            )),
+                            const SizedBox(height: 18),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                '$percent%',
+                                semanticsLabel: '$percent percent of goal',
+                                style: _strong,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Semantics(
+                              label: 'Time-adjusted goal progress',
+                              value:
+                                  '${weightedIntake.round()} of $goal millilitres',
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: ColoredBox(
+                                  color: palette.surface,
+                                  child: SizedBox(
+                                      width: double.infinity,
+                                      height: 12,
+                                      child: FractionallySizedBox(
+                                        alignment:
+                                            AlignmentDirectional.centerStart,
+                                        widthFactor: (weightedIntake / goal)
+                                            .clamp(0.0, 1.0),
+                                        child:
+                                            ColoredBox(color: palette.accent),
+                                      )),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              '$total ml logged · $goal ml goal',
+                              style: _strong,
+                            ),
+                            const SizedBox(height: 12),
+                            Text('Time-adjusted estimate. Babies’ needs vary.',
+                                style: TextStyle(
+                                    fontSize: 13, color: palette.muted)),
+                          ],
+                        ),
+                      );
+                      final history = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Feeding history', style: _section),
+                          const SizedBox(height: 16),
+                          _LogFeedAction(onPressed: addFeed),
+                          const SizedBox(height: 12),
+                          if (feeds.isEmpty)
+                            _Panel(
+                                color: palette.blue,
+                                child: const Text('No feeds logged yet',
+                                    textAlign: TextAlign.center)),
+                          for (final feed in feeds) ...[
+                            _feedRow(feed, now, palette),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
+                      );
+                      return constraints.maxWidth >= 720
+                          ? Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(children: [
-                                  const Expanded(
-                                      child:
-                                          Text('Intake goal', style: _section)),
-                                  _Control(
-                                      icon: CupertinoIcons.slider_horizontal_3,
-                                      label: 'Settings',
-                                      onPressed: settings),
-                                ]),
-                                Text('Last $hoursLabel hours',
-                                    style: TextStyle(color: palette.muted)),
-                                const SizedBox(height: 20),
-                                Text.rich(TextSpan(
-                                  text: '${remaining.abs()}',
-                                  style: const TextStyle(
-                                      fontSize: 46,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -2),
-                                  children: [
-                                    TextSpan(
-                                        text: remaining < 0
-                                            ? ' ml above goal'
-                                            : ' ml to tracking goal',
-                                        style: const TextStyle(
-                                            fontSize: 16, letterSpacing: 0))
-                                  ],
-                                )),
-                                const SizedBox(height: 18),
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: Text(
-                                    '$percent%',
-                                    semanticsLabel: '$percent percent of goal',
-                                    style: _strong,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Semantics(
-                                  label: 'Time-adjusted goal progress',
-                                  value:
-                                      '${weightedIntake.round()} of $goal millilitres',
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: ColoredBox(
-                                      color: palette.surface,
-                                      child: SizedBox(
-                                          width: double.infinity,
-                                          height: 12,
-                                          child: FractionallySizedBox(
-                                            alignment: AlignmentDirectional
-                                                .centerStart,
-                                            widthFactor: (weightedIntake / goal)
-                                                .clamp(0.0, 1.0),
-                                            child: ColoredBox(
-                                                color: palette.accent),
-                                          )),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-                                Text(
-                                  '$total ml logged · $goal ml goal',
-                                  style: _strong,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                    'Time-adjusted estimate. Babies’ needs vary.',
-                                    style: TextStyle(
-                                        fontSize: 13, color: palette.muted)),
-                              ],
-                            ),
-                          );
-                          final history = Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text('Feeding history', style: _section),
-                              const SizedBox(height: 16),
-                              if (feeds.isEmpty)
-                                _Panel(
-                                    color: palette.blue,
-                                    child: const Text('No feeds logged yet',
-                                        textAlign: TextAlign.center)),
-                              for (final feed in feeds) ...[
-                                _feedRow(feed, now, palette),
-                                const SizedBox(height: 12),
-                              ],
-                            ],
-                          );
-                          return constraints.maxWidth >= 720
-                              ? Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                      Expanded(flex: 4, child: intake),
-                                      const SizedBox(width: 32),
-                                      Expanded(flex: 6, child: history),
-                                    ])
-                              : Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                      intake,
-                                      const SizedBox(height: 32),
-                                      history,
-                                    ]);
-                        }),
-                      ),
-                    ),
+                                  Expanded(flex: 4, child: intake),
+                                  const SizedBox(width: 32),
+                                  Expanded(flex: 6, child: history),
+                                ])
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                  intake,
+                                  const SizedBox(height: 32),
+                                  history,
+                                ]);
+                    }),
                   ),
-                  Positioned(
-                    right: inset,
-                    bottom: 16,
-                    child: _LogFeedAction(onPressed: addFeed),
-                  ),
-                ],
+                ),
               ),
       ),
     );
@@ -759,20 +748,16 @@ class _LogFeedAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = _Palette(context);
-    const size = 56.0;
     return CupertinoButton(
-      padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(size / 2),
-      color: palette.accent,
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      borderRadius: BorderRadius.circular(24),
+      color: palette.surface,
       onPressed: onPressed,
-      child: SizedBox.square(
-        dimension: size,
-        child: Icon(
-          CupertinoIcons.plus,
-          size: 23,
-          color: palette.onAccent,
-          semanticLabel: 'Log a feed',
-        ),
+      child: Icon(
+        CupertinoIcons.plus,
+        size: 25,
+        color: palette.accent,
+        semanticLabel: 'Log a feed',
       ),
     );
   }
