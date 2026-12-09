@@ -12,4 +12,33 @@ else
   exit 1
 fi
 
-exec "$flutter_bin" run -d web-server --web-hostname 0.0.0.0 --web-port 8081 "$@"
+flutter_args=(run -d web-server --web-hostname 0.0.0.0 --web-port 8081)
+
+case ${1:-} in
+  --no-watch)
+    shift
+    exec "$flutter_bin" "${flutter_args[@]}" "$@"
+    ;;
+  --watch)
+    shift
+    ;;
+esac
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo 'Python 3 is unavailable. Press r in this terminal to hot reload manually.' >&2
+  exec "$flutter_bin" "${flutter_args[@]}" "$@"
+fi
+
+watch_dir=$(mktemp -d)
+python3 tool/watch_dart.py "$watch_dir/flutter.pid" &
+watch_pid=$!
+cleanup() {
+  kill "$watch_pid" 2>/dev/null || true
+  wait "$watch_pid" 2>/dev/null || true
+  rm -f -- "$watch_dir/flutter.pid"
+  rmdir -- "$watch_dir"
+}
+trap cleanup EXIT
+
+echo 'Watching lib/ for Dart changes.'
+"$flutter_bin" "${flutter_args[@]}" --pid-file "$watch_dir/flutter.pid" "$@"
