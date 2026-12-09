@@ -45,4 +45,29 @@ void main() {
     await tester.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getDouble('hours'), 3);
   });
+  testWidgets('reveals Delete on swipe and confirms before removing a feed',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'feeds': '[{"time":"2025-01-01T12:00:00","amount":90}]',
+    });
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+    final row = find.text('90 ml');
+    await tester.drag(row, const Offset(-100, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete feeding?'), findsNothing);
+    expect(row, findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(row, findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expect((await SharedPreferences.getInstance()).getString('feeds'), '[]');
+  });
 }

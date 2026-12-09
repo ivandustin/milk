@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const LittleSips());
@@ -167,7 +168,7 @@ class _DashboardState extends State<Dashboard> {
     await _save();
   }
 
-  Future<void> deleteFeed(Feed feed) async {
+  Future<bool> confirmDeleteFeed(Feed feed) async {
     final confirmed = await showCupertinoDialog<bool>(
       context: context,
       builder: (context) => CupertinoAlertDialog(
@@ -185,7 +186,11 @@ class _DashboardState extends State<Dashboard> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    return confirmed == true && mounted;
+  }
+
+  Future<void> deleteFeed(Feed feed) async {
+    if (!mounted) return;
     setState(() => feeds.remove(feed));
     await _save();
   }
@@ -340,13 +345,11 @@ class _DashboardState extends State<Dashboard> {
                       ),
                     ),
                   ),
-                  PositionedDirectional(
-                    end: 20,
-                    bottom: 12,
-                    child: _PrimaryAction(
-                        label: 'Log a feed',
-                        icon: CupertinoIcons.plus,
-                        onPressed: addFeed),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 16,
+                    child: Center(child: _LogFeedAction(onPressed: addFeed)),
                   ),
                 ],
               ),
@@ -357,36 +360,127 @@ class _DashboardState extends State<Dashboard> {
   Widget _feedRow(Feed feed, DateTime now, _Palette palette) {
     final left = feed.time.add(Duration(hours: expiry)).difference(now);
     final minutes = math.max(1, (left.inSeconds / 60).ceil());
-    return _Panel(
-      color: palette.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(children: [
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${feed.amount} ml', style: _strong),
-          Text('${date(feed.time)} · ${clock(feed.time)}',
-              style: TextStyle(fontSize: 13, color: palette.muted)),
-        ])),
-        const SizedBox(width: 6),
-        DecoratedBox(
-          decoration: BoxDecoration(
-              color: left <= Duration.zero ? palette.peach : palette.mint,
-              borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Text(
-                left <= Duration.zero
-                    ? 'Expired'
-                    : '${minutes ~/ 60}h ${minutes % 60}m left',
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+    Future<void> requestDelete() async {
+      if (await confirmDeleteFeed(feed)) await deleteFeed(feed);
+    }
+
+    return _SwipeToDelete(
+      key: ObjectKey(feed),
+      onDelete: requestDelete,
+      child: _Panel(
+        color: palette.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Row(children: [
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text('${feed.amount} ml', style: _strong),
+                Text('${date(feed.time)} · ${clock(feed.time)}',
+                    style: TextStyle(fontSize: 13, color: palette.muted)),
+              ])),
+          const SizedBox(width: 6),
+          DecoratedBox(
+            decoration: BoxDecoration(
+                color: left <= Duration.zero ? palette.peach : palette.mint,
+                borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Text(
+                  left <= Duration.zero
+                      ? 'Expired'
+                      : '${minutes ~/ 60}h ${minutes % 60}m left',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SwipeToDelete extends StatefulWidget {
+  const _SwipeToDelete(
+      {super.key, required this.onDelete, required this.child});
+
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  State<_SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<_SwipeToDelete> {
+  static const double _revealWidth = 96;
+  double _offset = 0;
+  bool _dragging = false;
+  bool _open = false;
+
+  void _settle(bool open) {
+    setState(() {
+      _open = open;
+      _dragging = false;
+      _offset = open ? -_revealWidth : 0;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = _dragging || MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Stack(children: [
+        if (_offset < 0 || _open)
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: _revealWidth,
+            child: ExcludeSemantics(
+              excluding: !_open || _dragging,
+              child: CupertinoButton(
+                color: const Color(0xffb72d43),
+                borderRadius: BorderRadius.zero,
+                padding: EdgeInsets.zero,
+                onPressed: _open && !_dragging ? widget.onDelete : null,
+                disabledColor: const Color(0xffb72d43),
+                child: const Text(
+                  'Delete',
+                  style: TextStyle(
+                      color: CupertinoColors.white,
+                      fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        GestureDetector(
+          behavior: HitTestBehavior.deferToChild,
+          onHorizontalDragStart: (_) => setState(() => _dragging = true),
+          onHorizontalDragUpdate: (details) => setState(() {
+            _offset = (_offset + details.delta.dx).clamp(-_revealWidth, 0.0);
+          }),
+          onHorizontalDragCancel: () => _settle(_open),
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            _settle(velocity < -250 ||
+                (velocity <= 250 && _offset < -_revealWidth / 2));
+          },
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOut,
+            transform: Matrix4.translationValues(_offset, 0, 0),
+            child: Semantics(
+              customSemanticsActions: {
+                const CustomSemanticsAction(label: 'Delete feeding'):
+                    widget.onDelete,
+              },
+              child: widget.child,
+            ),
           ),
         ),
-        _Control(
-            icon: CupertinoIcons.ellipsis,
-            label: 'Delete feeding',
-            onPressed: () => deleteFeed(feed)),
       ]),
     );
   }
@@ -572,6 +666,61 @@ class _Control extends StatelessWidget {
         onPressed: onPressed,
         child: Icon(icon, semanticLabel: label, size: 21),
       );
+}
+
+class _LogFeedAction extends StatelessWidget {
+  const _LogFeedAction({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _Palette(context);
+    final radius = BorderRadius.circular(32);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xff241e2c).withValues(alpha: .18),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: CupertinoButton(
+        padding: const EdgeInsetsDirectional.fromSTEB(7, 7, 20, 7),
+        borderRadius: radius,
+        color: palette.surface,
+        onPressed: onPressed,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration:
+                  BoxDecoration(color: palette.mint, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: Icon(CupertinoIcons.plus, size: 18, color: palette.muted),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Log a feed',
+                style: TextStyle(
+                  color: palette.accent,
+                  fontFamily: 'Lato',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _PrimaryAction extends StatelessWidget {
