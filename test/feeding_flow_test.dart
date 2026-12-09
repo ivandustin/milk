@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:little_sips/main.dart';
@@ -34,6 +36,42 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('feeds'),
         contains('amount'));
   });
+  testWidgets('reused bottles keep their first feeding time after reload',
+      (tester) async {
+    const firstFeed = '2025-01-01T12:00:00.000';
+    SharedPreferences.setMockInitialValues({
+      'feeds': '[{"time":"$firstFeed","amount":45}]',
+    });
+
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.bySemanticsLabel('Log a feed'));
+      await tester.pumpAndSettle();
+      final reuse = find.byType(CupertinoSwitch);
+      await tester.ensureVisible(reuse);
+      await tester.tap(reuse);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final feeds = jsonDecode(prefs.getString('feeds')!) as List;
+    expect(feeds.take(2).map((feed) => feed['bottleTime']),
+        [firstFeed, firstFeed]);
+    expect(feeds.first['time'], isNot(firstFeed));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+    final labels = tester
+        .widgetList<Text>(find.textContaining('Bottle age:'))
+        .map((text) => text.data);
+    expect(labels, hasLength(3));
+    expect(labels.toSet(), hasLength(1));
+  });
+
   testWidgets('changes the goal period with the settings wheel',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -85,7 +123,7 @@ void main() {
       (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
       (
         find.byIcon(CupertinoIcons.slider_horizontal_3),
-        find.text('Bottle freshness')
+        find.text('Intake goal')
       ),
     ]) {
       await tester.tap(entry);

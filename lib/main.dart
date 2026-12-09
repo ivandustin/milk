@@ -50,15 +50,24 @@ class LittleSips extends StatelessWidget {
 }
 
 class Feed {
-  Feed(this.time, this.amount);
+  Feed(this.time, this.amount, {DateTime? bottleTime})
+      : bottleTime = bottleTime ?? time;
   final DateTime time;
+  final DateTime bottleTime;
   final int amount;
   Map<String, dynamic> toJson() => {
         'time': time.toIso8601String(),
         'amount': amount,
+        if (bottleTime != time) 'bottleTime': bottleTime.toIso8601String(),
       };
-  factory Feed.fromJson(Map<String, dynamic> json) =>
-      Feed(DateTime.parse(json['time'] as String), json['amount'] as int);
+  factory Feed.fromJson(Map<String, dynamic> json) {
+    final bottleTime = json['bottleTime'];
+    return Feed(
+      DateTime.parse(json['time'] as String),
+      json['amount'] as int,
+      bottleTime: bottleTime is String ? DateTime.tryParse(bottleTime) : null,
+    );
+  }
 }
 
 class Dashboard extends StatefulWidget {
@@ -69,7 +78,7 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> {
   List<Feed> feeds = [];
-  int goal = 90, expiry = 4;
+  int goal = 90;
   double hours = 2.5;
   bool loaded = false;
   late Timer timer;
@@ -100,7 +109,6 @@ class _DashboardState extends State<Dashboard> {
     }
     goal = prefs.getInt('goal') ?? 90;
     hours = (prefs.get('hours') as num?)?.toDouble() ?? 2.5;
-    expiry = prefs.getInt('expiry') ?? 4;
     if (mounted) setState(() => loaded = true);
   }
 
@@ -112,7 +120,6 @@ class _DashboardState extends State<Dashboard> {
     );
     await prefs.setInt('goal', goal);
     await prefs.setDouble('hours', hours);
-    await prefs.setInt('expiry', expiry);
   }
 
   String clock(DateTime t) =>
@@ -143,7 +150,9 @@ class _DashboardState extends State<Dashboard> {
   Future<void> addFeed() async {
     final result = await Navigator.of(context).push<Feed>(
       CupertinoPageRoute(
-          fullscreenDialog: true, builder: (_) => _FeedEditor(goal: goal)),
+        fullscreenDialog: true,
+        builder: (_) => _FeedEditor(goal: goal, previousFeeds: feeds),
+      ),
     );
     if (result == null || !mounted) return;
     setState(() {
@@ -157,15 +166,13 @@ class _DashboardState extends State<Dashboard> {
     final result = await Navigator.of(context).push<_Preferences>(
       CupertinoPageRoute(
         fullscreenDialog: true,
-        builder: (_) =>
-            _SettingsEditor(initial: _Preferences(goal, hours, expiry)),
+        builder: (_) => _SettingsEditor(initial: _Preferences(goal, hours)),
       ),
     );
     if (result == null || !mounted) return;
     setState(() {
       goal = result.goal;
       hours = result.hours;
-      expiry = result.expiry;
     });
     await _save();
   }
@@ -352,125 +359,86 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Widget _feedRow(Feed feed, DateTime now, _Palette palette) {
-    final expiryWindow = Duration(hours: expiry);
-    final elapsed = now.difference(feed.time);
-    final left = expiryWindow - elapsed;
+    final elapsed = now.difference(feed.bottleTime);
     final elapsedLabel = _elapsedLabel(elapsed);
     Future<void> requestDelete() async {
       if (await confirmDeleteFeed(feed)) await deleteFeed(feed);
     }
+
+    final details = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: _Panel(
+            color: palette.blue,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Text(
+              '${feed.amount} ml',
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.6,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(clock(feed.time),
+                  style: _strong.copyWith(fontSize: 16)),
+              const SizedBox(height: 3),
+              Text(date(feed.time),
+                  style: TextStyle(color: palette.muted, fontSize: 13)),
+            ],
+          ),
+        ),
+      ],
+    );
+    final bottleAge = DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.mint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(CupertinoIcons.timer, size: 16, color: palette.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'Bottle age: $elapsedLabel',
+                style: TextStyle(
+                  color: palette.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
 
     return _SwipeToDelete(
       key: ObjectKey(feed),
       onDelete: requestDelete,
       child: _Panel(
         color: palette.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Text(
-                  '${feed.amount} ml',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.6,
-                  ),
-                ),
-                _BottleExpiryBadge(left: left, window: expiryWindow),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 4,
-              children: [
-                Text(
-                  elapsedLabel,
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${date(feed.time)} · ${clock(feed.time)}',
-                  style: TextStyle(color: palette.muted, fontSize: 13),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-String _elapsedLabel(Duration elapsed) {
-  if (elapsed.inMinutes < 1) return 'Just now';
-  if (elapsed.inHours < 1) return '${elapsed.inMinutes} min ago';
-  if (elapsed.inDays < 1)
-    return '${elapsed.inHours}h ${elapsed.inMinutes % 60}m ago';
-  return '${elapsed.inDays}d ${elapsed.inHours % 24}h ago';
-}
-
-class _BottleExpiryBadge extends StatelessWidget {
-  const _BottleExpiryBadge({required this.left, required this.window});
-
-  final Duration left;
-  final Duration window;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = _Palette(context);
-    final expired = left <= Duration.zero;
-    final expiresSoon = !expired && left <= const Duration(minutes: 30);
-    final minutes =
-        (left.inMicroseconds / Duration.microsecondsPerMinute).ceil();
-    final time =
-        minutes < 60 ? '$minutes min' : '${minutes ~/ 60}h ${minutes % 60}m';
-    final status = expired ? 'Expired' : '$time left';
-    final fraction =
-        (left.inMicroseconds / window.inMicroseconds).clamp(0.0, 1.0);
-    final color = expired || expiresSoon
-        ? (palette.dark ? const Color(0xffffbeb0) : const Color(0xff873831))
-        : palette.accent;
-
-    return Semantics(
-      label: 'Bottle timer: $status',
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: expired || expiresSoon ? palette.peach : palette.mint,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (expired)
-                Icon(CupertinoIcons.clock, size: 16, color: color)
-              else
-                CustomPaint(
-                  size: const Size.square(16),
-                  painter: _ExpiryRing(fraction, color),
-                ),
-              const SizedBox(width: 6),
-              Text(status,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  )),
-            ],
+        padding: const EdgeInsets.all(14),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [details, bottleAge],
           ),
         ),
       ),
@@ -478,27 +446,13 @@ class _BottleExpiryBadge extends StatelessWidget {
   }
 }
 
-class _ExpiryRing extends CustomPainter {
-  const _ExpiryRing(this.fraction, this.color);
-
-  final double fraction;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bounds = (Offset.zero & size).deflate(1);
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawOval(bounds, stroke..color = color.withValues(alpha: .24));
-    canvas.drawArc(bounds, -math.pi / 2, fraction * 2 * math.pi, false,
-        stroke..color = color);
+String _elapsedLabel(Duration elapsed) {
+  if (elapsed.inMinutes < 1) return '<1 min';
+  if (elapsed.inHours < 1) return '${elapsed.inMinutes} min';
+  if (elapsed.inDays < 1) {
+    return '${elapsed.inHours}h ${elapsed.inMinutes % 60}m';
   }
-
-  @override
-  bool shouldRepaint(_ExpiryRing oldDelegate) =>
-      oldDelegate.fraction != fraction || oldDelegate.color != color;
+  return '${elapsed.inDays}d ${elapsed.inHours % 24}h';
 }
 
 class _SwipeToDelete extends StatefulWidget {
@@ -980,8 +934,9 @@ class _Editor extends StatelessWidget {
 }
 
 class _FeedEditor extends StatefulWidget {
-  const _FeedEditor({required this.goal});
+  const _FeedEditor({required this.goal, required this.previousFeeds});
   final int goal;
+  final List<Feed> previousFeeds;
 
   @override
   State<_FeedEditor> createState() => _FeedEditorState();
@@ -993,6 +948,19 @@ class _FeedEditorState extends State<_FeedEditor> {
   static const int volumeStep = 10;
   int get minAmount => math.min(widget.goal, volumeStep);
   DateTime time = DateTime.now();
+  bool reuseBottle = false;
+
+  Feed? get previousFeed {
+    Feed? previous;
+    for (final feed in widget.previousFeeds) {
+      if (!feed.time.isAfter(time) &&
+          (previous == null || feed.time.isAfter(previous.time))) {
+        previous = feed;
+      }
+    }
+    return previous;
+  }
+
   Future<void> pickTime() async {
     final latest = DateTime.now();
     var selected = time;
@@ -1033,18 +1001,20 @@ class _FeedEditorState extends State<_FeedEditor> {
         ),
       ),
     );
-    if (result != null && mounted) setState(() => time = result);
+    if (result != null && mounted) {
+      setState(() {
+        time = result;
+        if (previousFeed == null) reuseBottle = false;
+      });
+    }
   }
 
   void changeAmount(int next) =>
       setState(() => amount = next.clamp(minAmount, maxAmount));
 
-  @override
-  Widget build(BuildContext context) {
-    final palette = _Palette(context);
-    final localizations = CupertinoLocalizations.of(context);
-    final bottleHeight =
-        (MediaQuery.sizeOf(context).height * .34).clamp(140.0, 320.0);
+  Widget _bottle(BuildContext context, _Palette palette) {
+    const bottleHeight = 128.0;
+
     void pickVolume(Offset position) {
       final fraction = (1 - position.dy / bottleHeight).clamp(0.0, 1.0);
       final rawAmount = fraction * maxAmount;
@@ -1053,177 +1023,292 @@ class _FeedEditorState extends State<_FeedEditor> {
           : (rawAmount / volumeStep).round() * volumeStep);
     }
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 36,
+          height: 18,
+          decoration: BoxDecoration(
+              color: palette.peach,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(22))),
+        ),
+        Container(
+          width: 76,
+          height: 12,
+          decoration: BoxDecoration(
+              color: palette.accent, borderRadius: BorderRadius.circular(8)),
+        ),
+        Container(
+          width: 100,
+          height: bottleHeight,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: palette.blue, borderRadius: BorderRadius.circular(32)),
+          child: Stack(fit: StackFit.expand, children: [
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: AnimatedFractionallySizedBox(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 140),
+                alignment: Alignment.bottomCenter,
+                heightFactor: amount / maxAmount,
+                widthFactor: 1,
+                child: ColoredBox(color: palette.mint),
+              ),
+            ),
+            Positioned(
+              top: 16,
+              right: 12,
+              bottom: 16,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: List.generate(
+                    7,
+                    (i) => Container(
+                        width: i.isEven ? 19 : 9,
+                        height: 2,
+                        color: palette.muted)),
+              ),
+            ),
+            Align(
+              alignment:
+                  Alignment(0, (1 - 2 * amount / maxAmount).clamp(-.92, .92)),
+              child: Container(
+                width: 34,
+                height: 5,
+                decoration: BoxDecoration(
+                    color: palette.accent,
+                    borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            Semantics(
+              container: true,
+              label: 'Bottle volume',
+              value: '$amount millilitres',
+              increasedValue: amount < maxAmount
+                  ? '${math.min(amount + volumeStep, maxAmount)} millilitres'
+                  : null,
+              decreasedValue: amount > minAmount
+                  ? '${math.max(amount - volumeStep, minAmount)} millilitres'
+                  : null,
+              onIncrease: amount < maxAmount
+                  ? () => changeAmount(math.min(amount + volumeStep, maxAmount))
+                  : null,
+              onDecrease: amount > minAmount
+                  ? () => changeAmount(math.max(amount - volumeStep, minAmount))
+                  : null,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeUpDown,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapUp: (details) => pickVolume(details.localPosition),
+                  onVerticalDragStart: (details) =>
+                      pickVolume(details.localPosition),
+                  onVerticalDragUpdate: (details) =>
+                      pickVolume(details.localPosition),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _Palette(context);
+    final localizations = CupertinoLocalizations.of(context);
+    final dateLabel = localizations.datePickerMediumDate(time);
+    final hour = localizations.datePickerHour((time.hour + 11) % 12 + 1);
+    final minute = localizations.datePickerMinute(time.minute);
+    final period = time.hour < 12
+        ? localizations.anteMeridiemAbbreviation
+        : localizations.postMeridiemAbbreviation;
+
+    final previous = previousFeed;
+
     return _Editor(
       title: 'Log a feed',
       bottomAction: true,
-      save: () => Navigator.pop(context, Feed(time, amount)),
-      child: SingleChildScrollView(
+      save: () => Navigator.pop(
+        context,
+        Feed(time, amount, bottleTime: reuseBottle ? previous?.bottleTime : null),
+      ),
+      child: ListView(
         padding: EdgeInsets.fromLTRB(
-            _pageInset(context), 16, _pageInset(context), 32),
-        child: Column(children: [
+            _pageInset(context), 8, _pageInset(context), 16),
+        children: [
           _Panel(
             color: palette.surface,
-            child: Column(children: [
-              Text('Milk volume',
-                  style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                _Control(
-                    icon: CupertinoIcons.minus,
-                    label: 'Decrease by 10 ml',
-                    onPressed: amount > minAmount
-                        ? () => changeAmount(
-                            math.max(amount - volumeStep, minAmount))
-                        : null),
-                Flexible(
-                    child: Text('$amount ml',
-                        style: const TextStyle(
-                            fontSize: 44,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -2))),
-                _Control(
-                    icon: CupertinoIcons.plus,
-                    label: 'Increase by 10 ml',
-                    onPressed: amount < maxAmount
-                        ? () => changeAmount(
-                            math.min(amount + volumeStep, maxAmount))
-                        : null),
-              ]),
-              const SizedBox(height: 18),
-              Container(
-                width: 44,
-                height: 24,
-                decoration: BoxDecoration(
-                    color: palette.peach,
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(22))),
-              ),
-              Container(
-                width: 102,
-                height: 16,
-                decoration: BoxDecoration(
-                    color: palette.accent,
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-              Container(
-                width: 156,
-                height: bottleHeight,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                    color: palette.blue,
-                    borderRadius: BorderRadius.circular(32)),
-                child: Stack(fit: StackFit.expand, children: [
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 100),
-                      alignment: Alignment.bottomCenter,
-                      heightFactor: amount / maxAmount,
-                      widthFactor: 1,
-                      child: ColoredBox(color: palette.mint),
-                    ),
-                  ),
-                  Positioned(
-                    top: 16,
-                    right: 12,
-                    bottom: 16,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: List.generate(
-                          7,
-                          (i) => Container(
-                              width: i.isEven ? 19 : 9,
-                              height: 2,
-                              color: palette.muted)),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment(
-                        0, (1 - 2 * amount / maxAmount).clamp(-.92, .92)),
-                    child: Container(
-                      width: 34,
-                      height: 5,
-                      decoration: BoxDecoration(
-                          color: palette.accent,
-                          borderRadius: BorderRadius.circular(4)),
-                    ),
-                  ),
-                  Semantics(
-                    label: 'Bottle volume',
-                    value: '$amount millilitres',
-                    increasedValue: amount < maxAmount
-                        ? '${math.min(amount + volumeStep, maxAmount)} millilitres'
-                        : null,
-                    decreasedValue: amount > minAmount
-                        ? '${math.max(amount - volumeStep, minAmount)} millilitres'
-                        : null,
-                    onIncrease: amount < maxAmount
-                        ? () => changeAmount(
-                            math.min(amount + volumeStep, maxAmount))
-                        : null,
-                    onDecrease: amount > minAmount
-                        ? () => changeAmount(
-                            math.max(amount - volumeStep, minAmount))
-                        : null,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.resizeUpDown,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        excludeFromSemantics: true,
-                        onTapUp: (details) => pickVolume(details.localPosition),
-                        onVerticalDragStart: (details) =>
-                            pickVolume(details.localPosition),
-                        onVerticalDragUpdate: (details) =>
-                            pickVolume(details.localPosition),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Milk volume', style: _strong),
+                const SizedBox(height: 12),
+                LayoutBuilder(builder: (context, constraints) {
+                  final controls = Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('$amount ml',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.2)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _volumeButton(
+                            palette,
+                            CupertinoIcons.minus,
+                            'Decrease by 10 ml',
+                            amount > minAmount
+                                ? () => changeAmount(amount - volumeStep)
+                                : null,
+                          ),
+                          _volumeButton(
+                            palette,
+                            CupertinoIcons.plus,
+                            'Increase by 10 ml',
+                            amount < maxAmount
+                                ? () => changeAmount(amount + volumeStep)
+                                : null,
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                ]),
-              ),
-            ]),
+                    ],
+                  );
+                  final bottle = _bottle(context, palette);
+                  if (constraints.maxWidth < 240) {
+                    return Column(children: [
+                      bottle,
+                      const SizedBox(height: 12),
+                      controls,
+                    ]);
+                  }
+                  return Row(children: [
+                    bottle,
+                    const SizedBox(width: 12),
+                    Expanded(child: controls),
+                  ]);
+                }),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          _Panel(
+          const SizedBox(height: 12),
+          CupertinoButton(
+            padding: const EdgeInsets.all(16),
             color: palette.surface,
-            padding: EdgeInsets.zero,
-            child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-              onPressed: pickTime,
-              child: Row(children: [
-                const Icon(CupertinoIcons.clock, size: 21),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: Column(
+            borderRadius: BorderRadius.circular(24),
+            onPressed: pickTime,
+            child: Row(children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.peach,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(CupertinoIcons.clock,
+                      size: 22, color: palette.accent),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Feeding time',
-                        style: TextStyle(color: palette.muted, fontSize: 12)),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${localizations.datePickerMediumDate(time)} · ${localizations.datePickerHour((time.hour + 11) % 12 + 1)}:${time.minute.toString().padLeft(2, '0')} ${time.hour >= 12 ? localizations.postMeridiemAbbreviation : localizations.anteMeridiemAbbreviation}',
-                      style: _strong,
-                    ),
+                        style: TextStyle(color: palette.muted, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text('$hour:$minute $period',
+                        style: _strong.copyWith(
+                            fontSize: 20,
+                            color: CupertinoColors.label.resolveFrom(context))),
+                    Text(dateLabel,
+                        style: TextStyle(color: palette.muted, fontSize: 13)),
                   ],
-                )),
-                const Icon(CupertinoIcons.chevron_right, size: 16),
-              ]),
+                ),
+              ),
+              Icon(CupertinoIcons.chevron_right,
+                  color: palette.accent, size: 16),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          _Panel(
+            color: palette.surface,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Reuse bottle', style: _strong),
+                      const SizedBox(height: 4),
+                      Text(
+                        previous == null
+                            ? 'No earlier feed to reuse'
+                            : 'Use the bottle from the previous feed',
+                        style: TextStyle(color: palette.muted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Semantics(
+                  label: 'Reuse bottle',
+                  child: CupertinoSwitch(
+                    value: reuseBottle && previous != null,
+                    onChanged: previous == null
+                        ? null
+                        : (value) => setState(() => reuseBottle = value),
+                  ),
+                ),
+              ],
             ),
           ),
-        ]),
+        ],
       ),
     );
   }
+
+  Widget _volumeButton(
+    _Palette palette,
+    IconData icon,
+    String label,
+    VoidCallback? onPressed,
+  ) =>
+      CupertinoButton(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.all(12),
+        color: palette.blue,
+        disabledColor: palette.blue.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(14),
+        onPressed: onPressed,
+        child: Icon(icon,
+            semanticLabel: label,
+            size: 20,
+            color: onPressed == null
+                ? palette.muted.withValues(alpha: .6)
+                : palette.accent),
+      );
 }
 
 class _Preferences {
-  const _Preferences(this.goal, this.hours, this.expiry);
+  const _Preferences(this.goal, this.hours);
   final int goal;
   final double hours;
-  final int expiry;
 }
 
 class _SettingsEditor extends StatefulWidget {
@@ -1237,35 +1322,29 @@ class _SettingsEditor extends StatefulWidget {
 class _SettingsEditorState extends State<_SettingsEditor> {
   late final goal = TextEditingController(text: '${widget.initial.goal}');
   late final hours = TextEditingController(text: '${widget.initial.hours}');
-  late final expiry = TextEditingController(text: '${widget.initial.expiry}');
   bool invalid = false;
 
   @override
   void dispose() {
     goal.dispose();
     hours.dispose();
-    expiry.dispose();
     super.dispose();
   }
 
   void save() {
     final g = int.tryParse(goal.text);
     final h = double.tryParse(hours.text);
-    final e = int.tryParse(expiry.text);
     if (g == null ||
         g < 1 ||
         g > 100000 ||
         h == null ||
         !h.isFinite ||
         h < 1 / 3600 ||
-        h > 100000 ||
-        e == null ||
-        e < 1 ||
-        e > 100000) {
+        h > 100000) {
       setState(() => invalid = true);
       return;
     }
-    Navigator.pop(context, _Preferences(g, h, e));
+    Navigator.pop(context, _Preferences(g, h));
   }
 
   @override
@@ -1310,18 +1389,6 @@ class _SettingsEditorState extends State<_SettingsEditor> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          _Panel(
-            color: palette.peach,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Bottle freshness', style: _section),
-                const SizedBox(height: 18),
-                _field('Expires after', 'hours', expiry),
-              ],
-            ),
-          ),
           if (invalid) ...[
             const SizedBox(height: 16),
             Semantics(
@@ -1329,7 +1396,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
               child: _Panel(
                 color: palette.surface,
                 child: const Text(
-                  'Use whole numbers for milk and expiry. The goal period can include decimals. All values must be positive and at most 100,000.',
+                  'Use a whole number for the milk amount. The goal period can include decimals. All values must be positive and at most 100,000.',
                 ),
               ),
             ),

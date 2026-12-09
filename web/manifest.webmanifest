@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Little Sips",
   "short_name": "Little Sips",
-  "description": "Track feeds, bottle freshness, and your intake goal.",
+  "description": "Track feeds and your intake goal.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

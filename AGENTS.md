@@ -17,7 +17,6 @@
 
 ## Feeding features
 
-- Let users log milk feeding time, amount in millilitres, and bottle freshness.
-- Let users configure bottle expiry, defaulting to 4 hours, and show a clear countdown for each bottle.
+- Let users log milk feeding time and amount in millilitres.
 - Let users set an intake goal in millilitres over a chosen number of hours, and show progress visually.
 - Show how many millilitres remain to reach the goal, or how much intake exceeds it. Present the goal as a tracking aid, not a feeding limit; babies' needs vary.
