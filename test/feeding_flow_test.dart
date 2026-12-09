@@ -9,7 +9,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Log a feed'));
+    await tester.tap(find.bySemanticsLabel('Log a feed'));
     await tester.pumpAndSettle();
 
     final bottle = find.bySemanticsLabel('Bottle volume');

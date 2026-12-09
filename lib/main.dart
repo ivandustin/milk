@@ -346,10 +346,9 @@ class _DashboardState extends State<Dashboard> {
                     ),
                   ),
                   Positioned(
-                    left: 16,
-                    right: 16,
+                    right: inset,
                     bottom: 16,
-                    child: Center(child: _LogFeedAction(onPressed: addFeed)),
+                    child: _LogFeedAction(onPressed: addFeed),
                   ),
                 ],
               ),
@@ -676,47 +675,19 @@ class _LogFeedAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = _Palette(context);
-    final radius = BorderRadius.circular(32);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xff241e2c).withValues(alpha: .18),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: CupertinoButton(
-        padding: const EdgeInsetsDirectional.fromSTEB(7, 7, 20, 7),
-        borderRadius: radius,
-        color: palette.surface,
-        onPressed: onPressed,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration:
-                  BoxDecoration(color: palette.mint, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Icon(CupertinoIcons.plus, size: 18, color: palette.muted),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'Log a feed',
-                style: TextStyle(
-                  color: palette.accent,
-                  fontFamily: 'Lato',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
+    const size = 50.0;
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(size / 2),
+      color: palette.accent,
+      onPressed: onPressed,
+      child: SizedBox.square(
+        dimension: size,
+        child: Icon(
+          CupertinoIcons.plus,
+          size: 23,
+          color: palette.onAccent,
+          semanticLabel: 'Log a feed',
         ),
       ),
     );
