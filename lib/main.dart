@@ -278,14 +278,20 @@ class _DashboardState extends State<Dashboard> {
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
+    final bottomGestureInset = math.max(
+      safePadding.bottom,
+      MediaQuery.systemGestureInsetsOf(context).bottom,
+    );
     return CupertinoPageScaffold(
       child: !loaded
           ? const SafeArea(child: _LoadingScreen())
-          : SizedBox.expand(
+          : Container(
+              constraints: const BoxConstraints.expand(),
+              padding: EdgeInsets.only(bottom: bottomGestureInset),
               child: SingleChildScrollView(
                 physics: _pageScrollPhysics,
-                padding:
-                    safePadding + EdgeInsets.fromLTRB(inset, 32, inset, 32),
+                padding: safePadding.copyWith(bottom: 0) +
+                    EdgeInsets.fromLTRB(inset, 32, inset, 32),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),

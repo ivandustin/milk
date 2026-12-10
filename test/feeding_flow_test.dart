@@ -27,9 +27,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final scrollView = find.byType(SingleChildScrollView);
-    expect(tester.getRect(scrollView).bottom, 500);
+    expect(tester.getRect(scrollView).bottom, 500 - 34);
     final position =
         tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+    await tester.dragFrom(const Offset(187, 486), const Offset(0, -200));
+    expect(position.pixels, 0);
+    await tester.dragFrom(const Offset(187, 440), const Offset(0, -160));
+    expect(position.pixels, greaterThan(0));
+
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
 
