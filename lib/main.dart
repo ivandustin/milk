@@ -214,6 +214,46 @@ class _DashboardState extends State<Dashboard> {
     await _save();
   }
 
+  Future<void> _showBottleAge(Feed feed) async {
+    final route = _PickerSheetRoute<void>(
+      context: context,
+      builder: (context) => _PickerSheet(
+        actionLabel: 'OK',
+        showCancel: false,
+        onConfirm: () => Navigator.pop(context),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            children: [
+              Semantics(
+                namesRoute: true,
+                header: true,
+                child: const Text('Bottle age', style: _section),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'The timer shows elapsed time since the bottle’s first recorded use.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'First recorded use: ${date(feed.bottleTime)} at ${clock(feed.bottleTime)}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _Palette(context).muted),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'The timer does not indicate when milk expires or whether it is safe to use.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await Navigator.of(context, rootNavigator: true).push(route);
+  }
+
   Future<bool> confirmDeleteFeed(Feed feed) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = _PickerSheetRoute<bool>(
@@ -487,31 +527,35 @@ class _DashboardState extends State<Dashboard> {
         ),
       ],
     );
-    final bottleAge = DecoratedBox(
-      decoration: BoxDecoration(
-        color: reusedBottle ? palette.gold : palette.mint,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(CupertinoIcons.timer, size: 16, color: palette.accent),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                elapsedLabel,
-                semanticsLabel:
-                    'Elapsed since first recorded use: $elapsedLabel',
-                style: TextStyle(
-                  color: palette.muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+    final bottleAge = CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: () => _showBottleAge(feed),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: reusedBottle ? palette.gold : palette.mint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.timer, size: 16, color: palette.accent),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  elapsedLabel,
+                  semanticsLabel:
+                      'Elapsed since first recorded use: $elapsedLabel',
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1116,6 +1160,7 @@ class _PickerSheet extends StatelessWidget {
     required this.actionLabel,
     required this.onConfirm,
     this.destructive = false,
+    this.showCancel = true,
     this.height,
   });
 
@@ -1124,6 +1169,7 @@ class _PickerSheet extends StatelessWidget {
   final String actionLabel;
   final VoidCallback onConfirm;
   final bool destructive;
+  final bool showCancel;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -1144,14 +1190,16 @@ class _PickerSheet extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: _PrimaryAction(
-                          label: 'Cancel',
-                          secondary: true,
-                          onPressed: () => Navigator.pop(context),
+                      if (showCancel) ...[
+                        Expanded(
+                          child: _PrimaryAction(
+                            label: 'Cancel',
+                            secondary: true,
+                            onPressed: () => Navigator.pop(context),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
+                        const SizedBox(width: 12),
+                      ],
                       Expanded(
                         child: _PrimaryAction(
                           label: actionLabel,

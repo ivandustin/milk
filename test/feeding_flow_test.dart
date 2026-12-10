@@ -235,6 +235,17 @@ void main() {
     expect(ages.toSet(), hasLength(1));
     expect(find.byIcon(CupertinoIcons.timer), findsNWidgets(2));
     expect(find.bySemanticsLabel(RegExp('Reused bottle')), findsNWidgets(2));
+
+    await tester.tap(find.byIcon(CupertinoIcons.timer).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Bottle age'), findsOneWidget);
+    expect(find.text('First recorded use: Jan 1, 2025 at 12:00 PM'),
+        findsOneWidget);
+    expect(find.text('Edit feed'), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bottle age'), findsNothing);
   });
 
   testWidgets('a new bottle moves the history timer to its fresh feed',
