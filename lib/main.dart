@@ -55,6 +55,8 @@ class Feed {
   final DateTime time;
   final DateTime bottleTime;
   final int amount;
+  bool get reusedBottle => bottleTime.isBefore(time);
+
   Map<String, dynamic> toJson() => {
         'time': time.toIso8601String(),
         'amount': amount,
@@ -380,6 +382,11 @@ class _DashboardState extends State<Dashboard> {
                           ],
                         ),
                       );
+                      final latestFreshIndex =
+                          feeds.indexWhere((feed) => !feed.reusedBottle);
+                      final latestFresh = latestFreshIndex < 0
+                          ? null
+                          : feeds[latestFreshIndex];
                       final history = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -393,7 +400,16 @@ class _DashboardState extends State<Dashboard> {
                                 child: const Text('No feeds logged yet',
                                     textAlign: TextAlign.center)),
                           for (final feed in feeds) ...[
-                            _feedRow(feed, now, palette),
+                            _feedRow(
+                              feed,
+                              now,
+                              palette,
+                              showBottleAge: identical(feed, latestFresh) ||
+                                  (feed.reusedBottle &&
+                                      latestFresh != null &&
+                                      feed.bottleTime
+                                          .isAtSameMomentAs(latestFresh.time)),
+                            ),
                             const SizedBox(height: 12),
                           ],
                         ],
@@ -421,8 +437,9 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget _feedRow(Feed feed, DateTime now, _Palette palette) {
-    final reusedBottle = feed.bottleTime.isBefore(feed.time);
+  Widget _feedRow(Feed feed, DateTime now, _Palette palette,
+      {required bool showBottleAge}) {
+    final reusedBottle = feed.reusedBottle;
     final elapsed = now.difference(feed.bottleTime);
     final elapsedLabel = _elapsedLabel(elapsed);
     Future<void> requestDelete() async {
@@ -515,7 +532,7 @@ class _DashboardState extends State<Dashboard> {
                 runSpacing: 8,
                 children: [
                   details,
-                  if (reusedBottle && identical(feed, feeds.first)) bottleAge,
+                  if (showBottleAge) bottleAge,
                 ],
               ),
             ),

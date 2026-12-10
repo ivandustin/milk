@@ -82,12 +82,13 @@ void main() {
                   false),
         ))
         .map((text) => text.data);
-    expect(ages, hasLength(1));
-    expect(find.byIcon(CupertinoIcons.timer), findsOneWidget);
+    expect(ages, hasLength(3));
+    expect(ages.toSet(), hasLength(1));
+    expect(find.byIcon(CupertinoIcons.timer), findsNWidgets(3));
     expect(find.bySemanticsLabel(RegExp('Reused bottle')), findsNWidgets(2));
   });
 
-  testWidgets('history hides timers when the latest feed uses a new bottle',
+  testWidgets('a new bottle moves the history timer to its fresh feed',
       (tester) async {
     final now = DateTime.now();
     final oldUse = now.subtract(const Duration(hours: 24)).toIso8601String();
@@ -104,9 +105,15 @@ void main() {
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(CupertinoIcons.timer), findsNothing);
-    expect(find.text('45 ml'), findsOneWidget);
-    expect(find.text('30 ml'), findsOneWidget);
+    final timer = find.byIcon(CupertinoIcons.timer);
+    expect(timer, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(CupertinoButton, '60 ml'),
+        matching: timer,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('editing first use updates the bottle age of later feeds',
