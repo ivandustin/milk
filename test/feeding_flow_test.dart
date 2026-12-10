@@ -246,6 +246,12 @@ void main() {
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('Bottle age'), findsNothing);
+
+    await tester.tap(find.byIcon(CupertinoIcons.timer).first);
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(20, 24), const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(find.text('Bottle age'), findsNothing);
   });
 
   testWidgets('a new bottle moves the history timer to its fresh feed',

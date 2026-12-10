@@ -603,6 +603,8 @@ String _elapsedLabel(Duration elapsed) {
 }
 
 class _PickerSheetRoute<T> extends RawDialogRoute<T> {
+  double _barrierDragOffset = 0;
+
   _PickerSheetRoute({
     required BuildContext context,
     required WidgetBuilder builder,
@@ -632,7 +634,26 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
             );
           },
         );
+
+  @override
+  Widget buildModalBarrier() => GestureDetector(
+        excludeFromSemantics: true,
+        onVerticalDragStart: (_) => _barrierDragOffset = 0,
+        onVerticalDragUpdate: (details) {
+          _barrierDragOffset = math.max(0, _barrierDragOffset + details.delta.dy);
+        },
+        onVerticalDragEnd: (details) {
+          if (isCurrent &&
+              _isDismissSwipe(_barrierDragOffset, details.primaryVelocity)) {
+            navigator?.maybePop();
+          }
+        },
+        child: super.buildModalBarrier(),
+      );
 }
+
+bool _isDismissSwipe(double offset, double? velocity) =>
+    offset >= 72 || (offset >= 16 && (velocity ?? 0) > 500);
 
 const _deleteRed = Color(0xffb72d43);
 
@@ -1275,8 +1296,7 @@ class _SwipeDownState extends State<_SwipeDown> {
         }),
         onVerticalDragCancel: _reset,
         onVerticalDragEnd: (details) {
-          if (_offset >= 72 ||
-              (_offset >= 16 && (details.primaryVelocity ?? 0) > 500)) {
+          if (_isDismissSwipe(_offset, details.primaryVelocity)) {
             Navigator.pop(context);
           } else {
             _reset();
