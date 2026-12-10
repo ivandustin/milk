@@ -6,6 +6,93 @@ import 'package:little_sips/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('dashboard scrolls the final feed above the bottom inset',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 500);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      'feeds': jsonEncode([
+        for (var i = 1; i <= 10; i++)
+          {
+            'time': now.subtract(Duration(minutes: i)).toIso8601String(),
+            'amount': 100 + i,
+          },
+      ]),
+    });
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    final scrollView = find.byType(SingleChildScrollView);
+    expect(tester.getRect(scrollView).bottom, 500);
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+
+    final lastFeed = find.widgetWithText(CupertinoButton, '110 ml');
+    expect(tester.getRect(lastFeed).bottom, lessThan(500 - 34));
+    expect(lastFeed.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('editors and picker footers fit a short landscape viewport',
+      (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(667, 320);
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 21);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    final logFeed = find.bySemanticsLabel('Log a feed');
+    await tester.ensureVisible(logFeed);
+    await tester.tap(logFeed);
+    await tester.pumpAndSettle();
+    final clock = find.byIcon(CupertinoIcons.clock);
+    await tester.scrollUntilVisible(clock, 80);
+    await tester.tap(clock);
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoDatePicker).hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Reuse bottle'), 60);
+    expect(find.text('Reuse bottle').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final settings = find.byIcon(CupertinoIcons.slider_horizontal_3);
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    final hours = find.byIcon(CupertinoIcons.chevron_up_chevron_down).last;
+    final settingsScroll = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final position = tester.state<ScrollableState>(settingsScroll).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(hours.hitTestable(), findsOneWidget);
+    await tester.tap(hours);
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoPicker).hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(settings, findsOneWidget);
+  });
+
   testWidgets('adjusts and saves a feed from the bottle editor',
       (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -211,6 +298,11 @@ void main() {
   });
   testWidgets('reveals Delete on swipe and confirms before removing a feed',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(667, 320);
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 21);
+    addTearDown(tester.view.reset);
     final time = DateTime.now().subtract(const Duration(hours: 23));
     SharedPreferences.setMockInitialValues({
       'feeds': '[{"time":"${time.toIso8601String()}","amount":90}]',
@@ -218,6 +310,7 @@ void main() {
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
     final row = find.widgetWithText(CupertinoButton, '90 ml');
+    await tester.ensureVisible(row);
     await tester.drag(row, const Offset(-100, 0));
     await tester.pumpAndSettle();
     expect(find.text('Delete feeding?'), findsNothing);

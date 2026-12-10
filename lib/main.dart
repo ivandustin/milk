@@ -277,13 +277,15 @@ class _DashboardState extends State<Dashboard> {
         hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
     final palette = _Palette(context);
     final inset = _pageInset(context);
+    final safePadding = MediaQuery.paddingOf(context);
     return CupertinoPageScaffold(
-      child: SafeArea(
-        child: !loaded
-            ? const _LoadingScreen()
-            : SingleChildScrollView(
+      child: !loaded
+          ? const SafeArea(child: _LoadingScreen())
+          : SizedBox.expand(
+              child: SingleChildScrollView(
                 physics: _pageScrollPhysics,
-                padding: EdgeInsets.fromLTRB(inset, 32, inset, 32),
+                padding:
+                    safePadding + EdgeInsets.fromLTRB(inset, 32, inset, 32),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
@@ -427,7 +429,7 @@ class _DashboardState extends State<Dashboard> {
                   ),
                 ),
               ),
-      ),
+            ),
     );
   }
 
