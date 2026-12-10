@@ -15,6 +15,7 @@
 - Make extensive use of Flutter graphics and gentle animations, while keeping essential labels and controls accessible.
 - Design dedicated visuals and controls for each input, such as a bottle for volume and a clock for time.
 - Use the shared page scroll physics for full-page scroll views so their edges bounce even when content fits on screen. Scope this setting to the page scroll view itself.
+- Keep the bottom system gesture area outside the dashboard scroll view so a swipe from the home indicator can open the iOS app switcher without scrolling the page. Use the larger of the reported bottom safe-area and system gesture insets, with a minimum of 34 logical pixels on iOS web because the browser may report zero. Keep normal scrolling and bounce above that area.
 
 ## Bottom cards
 
