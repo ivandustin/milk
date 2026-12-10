@@ -479,7 +479,8 @@ class _DashboardState extends State<Dashboard> {
             Flexible(
               child: Text(
                 elapsedLabel,
-                semanticsLabel: 'Bottle age: $elapsedLabel',
+                semanticsLabel:
+                    'Elapsed since first recorded use: $elapsedLabel',
                 style: TextStyle(
                   color: palette.muted,
                   fontSize: 13,
@@ -512,7 +513,10 @@ class _DashboardState extends State<Dashboard> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 12,
                 runSpacing: 8,
-                children: [details, bottleAge],
+                children: [
+                  details,
+                  if (reusedBottle && identical(feed, feeds.first)) bottleAge,
+                ],
               ),
             ),
           ),

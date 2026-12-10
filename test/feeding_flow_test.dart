@@ -71,18 +71,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
-    expect(find.textContaining('Bottle age:'), findsNothing);
+    expect(
+        find.textContaining('Elapsed since first recorded use:'), findsNothing);
     final ages = tester
         .widgetList<Text>(find.byWidgetPredicate(
           (widget) =>
               widget is Text &&
-              (widget.semanticsLabel?.startsWith('Bottle age:') ?? false),
+              (widget.semanticsLabel
+                      ?.startsWith('Elapsed since first recorded use:') ??
+                  false),
         ))
         .map((text) => text.data);
-    expect(ages, hasLength(3));
-    expect(ages.toSet(), hasLength(1));
-    expect(find.byIcon(CupertinoIcons.timer), findsNWidgets(3));
+    expect(ages, hasLength(1));
+    expect(find.byIcon(CupertinoIcons.timer), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Reused bottle')), findsNWidgets(2));
+  });
+
+  testWidgets('history hides timers when the latest feed uses a new bottle',
+      (tester) async {
+    final now = DateTime.now();
+    final oldUse = now.subtract(const Duration(hours: 24)).toIso8601String();
+    final recentFeed =
+        now.subtract(const Duration(minutes: 5)).toIso8601String();
+    SharedPreferences.setMockInitialValues({
+      'feeds': jsonEncode([
+        {'time': now.toIso8601String(), 'amount': 60},
+        {'time': recentFeed, 'amount': 45, 'bottleTime': oldUse},
+        {'time': oldUse, 'amount': 30},
+      ]),
+    });
+
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(CupertinoIcons.timer), findsNothing);
+    expect(find.text('45 ml'), findsOneWidget);
+    expect(find.text('30 ml'), findsOneWidget);
   });
 
   testWidgets('editing first use updates the bottle age of later feeds',
