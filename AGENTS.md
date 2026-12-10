@@ -14,6 +14,7 @@
 - Support light and dark themes based on the system setting, with readable contrast in both.
 - Make extensive use of Flutter graphics and gentle animations, while keeping essential labels and controls accessible.
 - Design dedicated visuals and controls for each input, such as a bottle for volume and a clock for time.
+- Use the shared page scroll physics for full-page scroll views so their edges bounce even when content fits on screen. Scope this setting to the page scroll view itself.
 
 ## Bottom cards
 

@@ -9,6 +9,10 @@ import 'package:flutter/semantics.dart'
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const _pageScrollPhysics = BouncingScrollPhysics(
+  parent: AlwaysScrollableScrollPhysics(),
+);
+
 void main() => runApp(const LittleSips());
 
 class LittleSips extends StatelessWidget {
@@ -278,9 +282,7 @@ class _DashboardState extends State<Dashboard> {
         child: !loaded
             ? const _LoadingScreen()
             : SingleChildScrollView(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
+                physics: _pageScrollPhysics,
                 padding: EdgeInsets.fromLTRB(inset, 32, inset, 32),
                 child: Center(
                   child: ConstrainedBox(
@@ -1524,6 +1526,7 @@ class _FeedEditorState extends State<_FeedEditor> {
         Feed(time, amount, bottleTime: reusedBottleTime),
       ),
       child: ListView(
+        physics: _pageScrollPhysics,
         padding: EdgeInsets.fromLTRB(
             _pageInset(context), 8, _pageInset(context), 16),
         children: [
@@ -1743,6 +1746,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
       save: save,
       bottomAction: true,
       child: ListView(
+        physics: _pageScrollPhysics,
         padding: EdgeInsets.fromLTRB(
           _pageInset(context),
           20,
