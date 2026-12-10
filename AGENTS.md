@@ -22,6 +22,7 @@
 
 - Use the shared bottom-card style for pickers and confirmations. Anchor the card to the bottom, center it on wide screens, cap its width at 480 logical pixels, and respect safe areas.
 - Use an opaque, theme-aware surface with 24-pixel rounding on the top corners and square bottom corners. Keep the drag handle and controls inside the card so the whole surface moves together.
+- During an upward pull and rebound, stretch a single background to the bottom edge. Move the handle, content, and controls together at their original size.
 - Place all card action buttons in a shared footer below the content. Use large, clearly labeled buttons with a minimum height of 56 logical pixels.
 - Use Flutter's Cupertino full-screen dialog transition and default Cupertino page timing for opening and closing cards. Keep the card opaque throughout the transition so background text cannot show through.
 - Let users cancel by tapping the dimmed area outside the card, swiping down, or using an accessible Cancel control. Honor the system reduced-motion setting by skipping transitions.

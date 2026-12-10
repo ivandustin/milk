@@ -1365,22 +1365,23 @@ class _SwipeDownState extends State<_SwipeDown>
                 fit: StackFit.passthrough,
                 clipBehavior: Clip.none,
                 children: [
-                  if (widget.decoration?.color case final Color color
-                      when offset < 0)
+                  if (widget.decoration case final BoxDecoration decoration)
                     Positioned(
                       left: 0,
                       right: 0,
-                      bottom: offset,
-                      height: 1 - offset,
-                      child: ColoredBox(color: color),
+                      top: 0,
+                      bottom: math.min(0, offset),
+                      child: DecoratedBox(decoration: decoration),
                     ),
                   child!,
                 ],
               ),
             );
           },
-          child: Container(
-            decoration: widget.decoration,
+          child: ClipRRect(
+            borderRadius: widget.decoration?.borderRadius
+                    ?.resolve(Directionality.of(context)) ??
+                BorderRadius.zero,
             clipBehavior:
                 widget.decoration == null ? Clip.none : Clip.antiAlias,
             child: Column(
