@@ -276,7 +276,8 @@ class _DashboardState extends State<Dashboard> {
       final fractionLeft = 1 - elapsed.inMicroseconds / window.inMicroseconds;
       return sum + feed.amount * fractionLeft;
     });
-    final remaining = (goal - weightedIntake).round();
+    final estimated = weightedIntake.round();
+    final remaining = goal - estimated;
     final progress = weightedIntake / goal;
     final percent = (progress * 100).round();
     final hoursLabel =
@@ -309,65 +310,63 @@ class _DashboardState extends State<Dashboard> {
                                   label: 'Settings',
                                   onPressed: settings),
                             ]),
-                            Text('Last $hoursLabel hours',
-                                style: TextStyle(color: palette.muted)),
-                            const SizedBox(height: 20),
-                            Text.rich(TextSpan(
-                              text: '${remaining.abs()}',
-                              style: const TextStyle(
-                                  fontSize: 46,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -2),
-                              children: [
-                                TextSpan(
-                                    text: remaining < 0
-                                        ? ' ml above goal'
-                                        : ' ml to tracking goal',
-                                    style: const TextStyle(
-                                        fontSize: 16, letterSpacing: 0))
-                              ],
-                            )),
-                            const SizedBox(height: 18),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Text(
-                                '$percent%',
-                                semanticsLabel: '$percent percent of goal',
-                                style: _strong,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Semantics(
-                              label: 'Time-adjusted goal progress',
-                              value:
-                                  '${weightedIntake.round()} of $goal millilitres',
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: ColoredBox(
-                                  color: palette.surface,
-                                  child: SizedBox(
-                                      width: double.infinity,
-                                      height: 12,
-                                      child: FractionallySizedBox(
-                                        alignment:
-                                            AlignmentDirectional.centerStart,
-                                        widthFactor: (weightedIntake / goal)
-                                            .clamp(0.0, 1.0),
-                                        child:
-                                            ColoredBox(color: palette.accent),
-                                      )),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 8),
+                            LayoutBuilder(builder: (context, constraints) {
+                              final level = _IntakeLevel(
+                                progress: progress.clamp(0.0, 1.0),
+                                percent: percent,
+                                palette: palette,
+                              );
+                              final metrics = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _IntakeMetric(
+                                    amount: estimated,
+                                    label: 'Estimated intake',
+                                    color: palette.muted,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _IntakeMetric(
+                                    amount: remaining.abs(),
+                                    label: remaining < 0
+                                        ? 'Above goal'
+                                        : 'Remaining to goal',
+                                    color: palette.muted,
+                                  ),
+                                ],
+                              );
+                              if (constraints.maxWidth < 252 ||
+                                  MediaQuery.textScalerOf(context).scale(16) >
+                                      22) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Center(child: level),
+                                    const SizedBox(height: 16),
+                                    metrics,
+                                  ],
+                                );
+                              }
+                              return Row(children: [
+                                level,
+                                const SizedBox(width: 18),
+                                Expanded(child: metrics),
+                              ]);
+                            }),
+                            const SizedBox(height: 22),
                             Text(
-                              '$total ml logged · $goal ml goal',
+                              '$total ml logged in the last $hoursLabel hours',
                               style: _strong,
                             ),
-                            const SizedBox(height: 12),
-                            Text('Time-adjusted estimate. Babies’ needs vary.',
-                                style: TextStyle(
-                                    fontSize: 13, color: palette.muted)),
+                            const SizedBox(height: 4),
+                            Text(
+                              '$goal ml tracking goal. The estimate adjusts for time. Babies’ needs vary.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: palette.muted,
+                              ),
+                            ),
                           ],
                         ),
                       );
@@ -796,6 +795,114 @@ class _Palette {
   Color get accent => dark ? const Color(0xffddc4ef) : const Color(0xff634972);
   Color get onAccent =>
       dark ? const Color(0xff211c27) : const Color(0xffffffff);
+}
+
+class _IntakeMetric extends StatelessWidget {
+  const _IntakeMetric({
+    required this.amount,
+    required this.label,
+    required this.color,
+  });
+
+  final int amount;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$amount ml',
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          ),
+          Text(label, style: TextStyle(fontSize: 13, color: color)),
+        ],
+      );
+}
+
+class _IntakeLevel extends StatelessWidget {
+  const _IntakeLevel({
+    required this.progress,
+    required this.percent,
+    required this.palette,
+  });
+
+  final double progress;
+  final int percent;
+  final _Palette palette;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 132,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: palette.surface,
+          ),
+          child: ClipOval(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: progress),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 360),
+              curve: Curves.easeOutCubic,
+              builder: (context, level, child) => CustomPaint(
+                painter: _MilkLevelPainter(
+                  level,
+                  palette.dark
+                      ? const Color(0xff3b6257)
+                      : const Color(0xffa8d8c9),
+                ),
+                child: child,
+              ),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$percent%',
+                      semanticsLabel:
+                          '$percent percent of the time-adjusted intake goal',
+                      style: const TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _MilkLevelPainter extends CustomPainter {
+  const _MilkLevelPainter(this.level, this.color);
+
+  final double level;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (level == 0) return;
+    final top = size.height * (1 - level);
+    final wave = math.min(12.0, math.min(top, size.height - top));
+    final milk = Path()
+      ..moveTo(0, top)
+      ..cubicTo(size.width / 3, top - wave, size.width * 2 / 3, top + wave,
+          size.width, top)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(milk, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_MilkLevelPainter oldDelegate) =>
+      level != oldDelegate.level || color != oldDelegate.color;
 }
 
 class _Panel extends StatelessWidget {

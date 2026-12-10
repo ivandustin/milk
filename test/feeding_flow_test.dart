@@ -90,12 +90,12 @@ void main() {
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
 
-    final entry = find.text('90 ml');
+    final entry = find.widgetWithText(CupertinoButton, '90 ml');
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.text('Edit feed'), findsOneWidget);
-    expect(entry, findsOneWidget);
+    expect(find.text('90 ml'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Increase by 10 ml'));
     final clock = find.byIcon(CupertinoIcons.clock);
     await tester.ensureVisible(clock);
@@ -116,6 +116,24 @@ void main() {
       {'time': laterFeed, 'amount': 45, 'bottleTime': corrected.toIso8601String()},
       {'time': corrected.toIso8601String(), 'amount': 100},
     ]);
+  });
+
+  testWidgets('shows estimated intake separately from logged milk',
+      (tester) async {
+    final time = DateTime.now().subtract(const Duration(hours: 1));
+    SharedPreferences.setMockInitialValues({
+      'hours': 2.0,
+      'feeds': jsonEncode([Feed(time, 120).toJson()]),
+    });
+
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    expect(find.text('67%'), findsOneWidget);
+    expect(find.text('60 ml'), findsOneWidget);
+    expect(find.text('30 ml'), findsOneWidget);
+    expect(find.text('Remaining to goal'), findsOneWidget);
+    expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 
   testWidgets('changes the goal period with the settings wheel',
@@ -142,7 +160,7 @@ void main() {
     });
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
-    final row = find.text('90 ml');
+    final row = find.widgetWithText(CupertinoButton, '90 ml');
     await tester.drag(row, const Offset(-100, 0));
     await tester.pumpAndSettle();
     expect(find.text('Delete feeding?'), findsNothing);
