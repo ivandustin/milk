@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsRole;
@@ -278,8 +279,11 @@ class _DashboardState extends State<Dashboard> {
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
+    // iOS browsers can report no safe area even near the home indicator.
+    final webGestureInset =
+        kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? 34.0 : 0.0;
     final bottomGestureInset = math.max(
-      safePadding.bottom,
+      math.max(safePadding.bottom, webGestureInset),
       MediaQuery.systemGestureInsetsOf(context).bottom,
     );
     return CupertinoPageScaffold(

@@ -1,11 +1,32 @@
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride, kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:little_sips/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('iOS web dashboard reserves the bottom edge with zero insets',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 500);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    await tester.dragFrom(const Offset(187, 486), const Offset(0, -160));
+    expect(position.pixels, 0);
+    await tester.dragFrom(const Offset(187, 440), const Offset(0, -160));
+    expect(position.pixels, greaterThan(0));
+  }, skip: !kIsWeb);
+
   testWidgets('dashboard scrolls the final feed above the bottom inset',
       (tester) async {
     tester.view.devicePixelRatio = 1;
