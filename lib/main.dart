@@ -534,7 +534,7 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
               CupertinoLocalizations.of(context).modalBarrierDismissLabel,
           transitionDuration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 240),
+              : CupertinoRouteTransitionMixin.kTransitionDuration,
           pageBuilder: (context, animation, secondaryAnimation) =>
               builder(context),
           transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -542,22 +542,16 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
               bottom: false,
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: SlideTransition(
-                  position: animation.drive(
-                    Tween(begin: const Offset(0, 1), end: Offset.zero)
-                        .chain(CurveTween(curve: Curves.easeInOutCubic)),
-                  ),
+                child: CupertinoFullscreenDialogTransition(
+                  primaryRouteAnimation: animation,
+                  secondaryRouteAnimation: secondaryAnimation,
+                  linearTransition: false,
                   child: child,
                 ),
               ),
             );
           },
         );
-
-  @override
-  Duration get reverseTransitionDuration => transitionDuration == Duration.zero
-      ? Duration.zero
-      : const Duration(milliseconds: 80);
 }
 
 const _deleteRed = Color(0xffb72d43);

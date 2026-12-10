@@ -177,7 +177,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Delete feeding?'), findsOneWidget);
     expect(row, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 35));
+    await tester.pump(CupertinoRouteTransitionMixin.kTransitionDuration);
     await tester.pump();
     expect(find.text('Delete feeding?'), findsNothing);
     expect(row, findsNothing);
