@@ -153,6 +153,39 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('feeds'),
         contains('amount'));
   });
+  testWidgets('saves zero volume and reuses the prepared bottle', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    SharedPreferences.setMockInitialValues({'goal': 10});
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    final logFeed = find.bySemanticsLabel('Log a feed');
+    await tester.tap(logFeed);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Decrease by 10 ml'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 ml'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CupertinoButton, '0 ml'), findsOneWidget);
+
+    await tester.tap(logFeed);
+    await tester.pumpAndSettle();
+    final reuse = find.byType(CupertinoSwitch);
+    await tester.ensureVisible(reuse);
+    await tester.tap(reuse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    final feeds = jsonDecode(prefs.getString('feeds')!) as List;
+    expect(feeds.map((feed) => feed['amount']), [10, 0]);
+    expect(feeds.first['bottleTime'], feeds.last['time']);
+  });
+
   testWidgets('reused bottles keep their first feeding time after reload',
       (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =

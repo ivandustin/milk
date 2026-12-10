@@ -1345,8 +1345,7 @@ class _FeedEditorState extends State<_FeedEditor> {
   late int amount = widget.initial?.amount ?? widget.goal;
   late final int maxAmount = math.max(widget.goal * 2, amount);
   static const int volumeStep = 10;
-  int get minAmount => math.min(
-      widget.initial?.amount ?? widget.goal, math.min(widget.goal, volumeStep));
+  static const int minAmount = 0;
   late DateTime time = widget.initial?.time ?? DateTime.now();
   late DateTime? reusedBottleTime = _initialBottleTime;
 
