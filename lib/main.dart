@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsRole;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -207,27 +207,52 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Future<bool> confirmDeleteFeed(Feed feed) async {
-    final confirmed = await showCupertinoDialog<bool>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = _PickerSheetRoute<bool>(
       context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('Delete feeding?'),
-        content: Text(
-            '${feed.amount} ml · ${date(feed.time)} · ${clock(feed.time)}'),
-        actions: [
-          CupertinoDialogAction(
-              onPressed: () => Navigator.pop(context),
-              child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Text('Cancel'))),
-          CupertinoDialogAction(
-              isDestructiveAction: true,
-              onPressed: () => Navigator.pop(context, true),
-              child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Text('Delete'))),
-        ],
+      builder: (context) => Semantics(
+        role: SemanticsRole.alertDialog,
+        child: _PickerSheet(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 8, 16, 20),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    _Control(
+                      icon: CupertinoIcons.xmark,
+                      label: 'Cancel',
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    Expanded(
+                      child: Semantics(
+                        namesRoute: true,
+                        header: true,
+                        child: const Text('Delete feeding?', style: _section),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _PrimaryAction(
+                      label: 'Delete',
+                      destructive: true,
+                      onPressed: () => Navigator.pop(context, true),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${feed.amount} ml · ${date(feed.time)} · ${clock(feed.time)}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _Palette(context).muted),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
+    final confirmed = await navigator.push(route);
+    await route.completed;
     return confirmed == true && mounted;
   }
 
@@ -444,7 +469,8 @@ class _DashboardState extends State<Dashboard> {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Bottle age: $elapsedLabel',
+                elapsedLabel,
+                semanticsLabel: 'Bottle age: $elapsedLabel',
                 style: TextStyle(
                   color: palette.muted,
                   fontSize: 13,
@@ -496,6 +522,46 @@ String _elapsedLabel(Duration elapsed) {
   return '${elapsed.inDays}d ${elapsed.inHours % 24}h';
 }
 
+class _PickerSheetRoute<T> extends RawDialogRoute<T> {
+  _PickerSheetRoute({
+    required BuildContext context,
+    required WidgetBuilder builder,
+  }) : super(
+          barrierDismissible: true,
+          barrierColor: CupertinoDynamicColor.resolve(
+              kCupertinoModalBarrierColor, context),
+          barrierLabel:
+              CupertinoLocalizations.of(context).modalBarrierDismissLabel,
+          transitionDuration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              builder(context),
+          transitionBuilder: (context, animation, secondaryAnimation, child) {
+            return SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: SlideTransition(
+                  position: animation.drive(
+                    Tween(begin: const Offset(0, 1), end: Offset.zero)
+                        .chain(CurveTween(curve: Curves.easeInOutCubic)),
+                  ),
+                  child: child,
+                ),
+              ),
+            );
+          },
+        );
+
+  @override
+  Duration get reverseTransitionDuration => transitionDuration == Duration.zero
+      ? Duration.zero
+      : const Duration(milliseconds: 80);
+}
+
+const _deleteRed = Color(0xffb72d43);
+
 class _SwipeToDelete extends StatefulWidget {
   const _SwipeToDelete(
       {super.key, required this.onDelete, required this.child});
@@ -511,7 +577,6 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
     with SingleTickerProviderStateMixin {
   static const double _revealWidth = 96;
   static const double _stretchLimit = 8;
-  static const _deleteRed = Color(0xffb72d43);
   static final _spring = SpringDescription.withDampingRatio(
     mass: 1,
     stiffness: 390,
@@ -796,27 +861,33 @@ class _LogFeedAction extends StatelessWidget {
 }
 
 class _PrimaryAction extends StatelessWidget {
-  const _PrimaryAction(
-      {required this.label, required this.onPressed, this.icon});
+  const _PrimaryAction({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.destructive = false,
+  });
   final String label;
   final VoidCallback onPressed;
   final IconData? icon;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
     final palette = _Palette(context);
+    final foreground = destructive ? CupertinoColors.white : palette.onAccent;
     return CupertinoButton(
       minimumSize: const Size(48, 56),
       padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 14),
-      color: palette.accent,
+      color: destructive ? _deleteRed : palette.accent,
       borderRadius: BorderRadius.circular(17),
       onPressed: onPressed,
       child: DefaultTextStyle(
         style: TextStyle(
-            color: palette.onAccent, fontWeight: FontWeight.w700, fontSize: 16),
+            color: foreground, fontWeight: FontWeight.w700, fontSize: 16),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[
-            Icon(icon, color: palette.onAccent, size: 18),
+            Icon(icon, color: foreground, size: 18),
             const SizedBox(width: 8)
           ],
           Text(label),
@@ -826,11 +897,36 @@ class _PrimaryAction extends StatelessWidget {
   }
 }
 
+class _PickerSheet extends StatelessWidget {
+  const _PickerSheet({required this.child, this.height});
+
+  final Widget child;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: math.min(MediaQuery.sizeOf(context).width, 480),
+        height: height,
+        child: _SwipeDown(
+          decoration: BoxDecoration(
+            color: _Palette(context).surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(top: false, child: child),
+        ),
+      );
+}
+
 class _SwipeDown extends StatefulWidget {
-  const _SwipeDown({required this.child, this.dismissFromScroll = false});
+  const _SwipeDown({
+    required this.child,
+    this.dismissFromScroll = false,
+    this.decoration,
+  });
 
   final Widget child;
   final bool dismissFromScroll;
+  final BoxDecoration? decoration;
 
   @override
   State<_SwipeDown> createState() => _SwipeDownState();
@@ -892,6 +988,9 @@ class _SwipeDownState extends State<_SwipeDown> {
               : const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           transform: Matrix4.translationValues(0, _offset, 0),
+          decoration: widget.decoration,
+          clipBehavior:
+              widget.decoration == null ? Clip.none : Clip.antiAlias,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1020,43 +1119,35 @@ class _FeedEditorState extends State<_FeedEditor> {
   Future<void> pickTime() async {
     final latest = widget.latestTime ?? DateTime.now();
     var selected = time;
-    final result = await showCupertinoModalPopup<DateTime>(
+    final route = _PickerSheetRoute<DateTime>(
       context: context,
-      semanticsDismissible: true,
-      builder: (context) => Container(
-        width: math.min(MediaQuery.sizeOf(context).width, 480),
+      builder: (context) => _PickerSheet(
         height: math.min(MediaQuery.sizeOf(context).height * .82, 420),
-        decoration: BoxDecoration(
-          color: _Palette(context).surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: _SwipeDown(
-              child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-              child: Row(children: [
-                _Control(
-                    icon: CupertinoIcons.xmark,
-                    label: 'Cancel',
-                    onPressed: () => Navigator.pop(context)),
-                const Expanded(child: Text('Feeding time', style: _section)),
-                _PrimaryAction(
-                    label: 'Done',
-                    onPressed: () => Navigator.pop(context, selected)),
-              ]),
-            ),
-            Expanded(
-                child: CupertinoDatePicker(
-              initialDateTime: time,
-              maximumDate: latest,
-              onDateTimeChanged: (value) => selected = value,
-            )),
-          ])),
-        ),
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+            child: Row(children: [
+              _Control(
+                  icon: CupertinoIcons.xmark,
+                  label: 'Cancel',
+                  onPressed: () => Navigator.pop(context)),
+              const Expanded(child: Text('Feeding time', style: _section)),
+              _PrimaryAction(
+                  label: 'Done',
+                  onPressed: () => Navigator.pop(context, selected)),
+            ]),
+          ),
+          Expanded(
+              child: CupertinoDatePicker(
+            initialDateTime: time,
+            maximumDate: latest,
+            onDateTimeChanged: (value) => selected = value,
+          )),
+        ]),
       ),
     );
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
     if (result != null && mounted) {
       setState(() {
         time = result;
@@ -1496,48 +1587,40 @@ class _SettingsEditorState extends State<_SettingsEditor> {
 
     final scrollController =
         FixedExtentScrollController(initialItem: initial - 1);
-    final route = CupertinoModalPopupRoute<int>(
-      semanticsDismissible: true,
-      builder: (context) => ColoredBox(
-        color: _Palette(context).surface,
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            width: 480,
-            child: _SwipeDown(
-                child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Row(children: [
-                    _Control(
-                      icon: CupertinoIcons.xmark,
-                      label: 'Cancel',
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    Expanded(child: Text(label, style: _section)),
-                    _PrimaryAction(
-                      label: 'Done',
-                      onPressed: () => Navigator.pop(context, selected),
-                    ),
-                  ]),
+    final route = _PickerSheetRoute<int>(
+      context: context,
+      builder: (context) => _PickerSheet(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(children: [
+                _Control(
+                  icon: CupertinoIcons.xmark,
+                  label: 'Cancel',
+                  onPressed: () => Navigator.pop(context),
                 ),
-                SizedBox(
-                  height: 176,
-                  child: CupertinoPicker.builder(
-                    itemExtent: 40,
-                    scrollController: scrollController,
-                    childCount: optionCount,
-                    onSelectedItemChanged: (index) => selected = index + 1,
-                    itemBuilder: (context, index) => Center(
-                      child: Text('${format(index + 1)} $unit'),
-                    ),
-                  ),
+                Expanded(child: Text(label, style: _section)),
+                _PrimaryAction(
+                  label: 'Done',
+                  onPressed: () => Navigator.pop(context, selected),
                 ),
-              ],
-            )),
-          ),
+              ]),
+            ),
+            SizedBox(
+              height: 176,
+              child: CupertinoPicker.builder(
+                itemExtent: 40,
+                scrollController: scrollController,
+                childCount: optionCount,
+                onSelectedItemChanged: (index) => selected = index + 1,
+                itemBuilder: (context, index) => Center(
+                  child: Text('${format(index + 1)} $unit'),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

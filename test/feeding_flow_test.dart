@@ -65,11 +65,17 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
-    final labels = tester
-        .widgetList<Text>(find.textContaining('Bottle age:'))
+    expect(find.textContaining('Bottle age:'), findsNothing);
+    final ages = tester
+        .widgetList<Text>(find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.semanticsLabel?.startsWith('Bottle age:') ?? false),
+        ))
         .map((text) => text.data);
-    expect(labels, hasLength(3));
-    expect(labels.toSet(), hasLength(1));
+    expect(ages, hasLength(3));
+    expect(ages.toSet(), hasLength(1));
+    expect(find.byIcon(CupertinoIcons.timer), findsNWidgets(3));
     expect(find.bySemanticsLabel(RegExp('Reused bottle')), findsNWidgets(2));
   });
 
@@ -143,14 +149,37 @@ void main() {
     expect(row, findsOneWidget);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.bySemanticsLabel('Cancel'));
     await tester.pumpAndSettle();
     expect(row, findsOneWidget);
 
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CupertinoDialogAction, 'Delete'));
+    await tester.tapAt(const Offset(24, 24));
     await tester.pumpAndSettle();
+    expect(find.text('Delete feeding?'), findsNothing);
+    expect(row, findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('sheet-drag-handle')),
+      const Offset(0, 100),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Delete feeding?'), findsNothing);
+    expect(row, findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CupertinoButton, 'Delete').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Delete feeding?'), findsOneWidget);
+    expect(row, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 35));
+    await tester.pump();
+    expect(find.text('Delete feeding?'), findsNothing);
     expect(row, findsNothing);
     expect((await SharedPreferences.getInstance()).getString('feeds'), '[]');
   });
