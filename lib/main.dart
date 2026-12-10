@@ -320,18 +320,28 @@ class _DashboardState extends State<Dashboard> {
                               final metrics = Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _IntakeMetric(
-                                    amount: estimated,
-                                    label: 'Estimated intake',
-                                    color: palette.muted,
+                                  Text(
+                                    '${remaining.abs()} ml',
+                                    style: TextStyle(
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -1,
+                                      color: palette.accent,
+                                    ),
                                   ),
-                                  const SizedBox(height: 12),
-                                  _IntakeMetric(
-                                    amount: remaining.abs(),
-                                    label: remaining < 0
+                                  Text(
+                                    remaining < 0
                                         ? 'Above goal'
                                         : 'Remaining to goal',
-                                    color: palette.muted,
+                                    style: _strong,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    '$estimated ml estimated intake',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: palette.muted,
+                                    ),
                                   ),
                                 ],
                               );
@@ -342,9 +352,9 @@ class _DashboardState extends State<Dashboard> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Center(child: level),
-                                    const SizedBox(height: 16),
                                     metrics,
+                                    const SizedBox(height: 16),
+                                    Center(child: level),
                                   ],
                                 );
                               }
@@ -795,30 +805,6 @@ class _Palette {
   Color get accent => dark ? const Color(0xffddc4ef) : const Color(0xff634972);
   Color get onAccent =>
       dark ? const Color(0xff211c27) : const Color(0xffffffff);
-}
-
-class _IntakeMetric extends StatelessWidget {
-  const _IntakeMetric({
-    required this.amount,
-    required this.label,
-    required this.color,
-  });
-
-  final int amount;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$amount ml',
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-          ),
-          Text(label, style: TextStyle(fontSize: 13, color: color)),
-        ],
-      );
 }
 
 class _IntakeLevel extends StatefulWidget {

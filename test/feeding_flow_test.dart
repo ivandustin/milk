@@ -144,7 +144,7 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
 
     expect(find.text('67%'), findsOneWidget);
-    expect(find.text('60 ml'), findsOneWidget);
+    expect(find.text('60 ml estimated intake'), findsOneWidget);
     expect(find.text('30 ml'), findsOneWidget);
     expect(find.text('Remaining to goal'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
