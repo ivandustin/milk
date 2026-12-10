@@ -407,10 +407,21 @@ void main() {
 
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.drag(
-      find.byKey(const ValueKey('sheet-drag-handle')),
-      const Offset(0, 100),
-    );
+    final handle = find.byKey(const ValueKey('sheet-drag-handle'));
+    final restingPosition = tester.getCenter(handle);
+    for (final start in [restingPosition, const Offset(50, 130)]) {
+      final pull = await tester.startGesture(start);
+      await pull.moveBy(const Offset(0, -20));
+      await pull.moveBy(const Offset(0, -80));
+      await tester.pump();
+      expect(tester.getCenter(handle).dy, lessThan(restingPosition.dy));
+      await pull.up();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(handle), restingPosition);
+      expect(find.text('Delete feeding?'), findsOneWidget);
+    }
+
+    await tester.drag(handle, const Offset(0, 100));
     await tester.pumpAndSettle();
     expect(find.text('Delete feeding?'), findsNothing);
     expect(row, findsOneWidget);

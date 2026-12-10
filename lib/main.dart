@@ -603,7 +603,7 @@ String _elapsedLabel(Duration elapsed) {
 }
 
 class _PickerSheetRoute<T> extends RawDialogRoute<T> {
-  double _barrierDragOffset = 0;
+  final _sheetKey = GlobalKey<_SwipeDownState>();
 
   _PickerSheetRoute({
     required BuildContext context,
@@ -638,15 +638,15 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
   @override
   Widget buildModalBarrier() => GestureDetector(
         excludeFromSemantics: true,
-        onVerticalDragStart: (_) => _barrierDragOffset = 0,
-        onVerticalDragUpdate: (details) {
-          _barrierDragOffset = math.max(0, _barrierDragOffset + details.delta.dy);
+        onVerticalDragStart: (_) {
+          if (isCurrent) _sheetKey.currentState?._startDrag();
         },
+        onVerticalDragUpdate: (details) {
+          if (isCurrent) _sheetKey.currentState?._updateDrag(details);
+        },
+        onVerticalDragCancel: () => _sheetKey.currentState?._reset(),
         onVerticalDragEnd: (details) {
-          if (isCurrent &&
-              _isDismissSwipe(_barrierDragOffset, details.primaryVelocity)) {
-            navigator?.maybePop();
-          }
+          if (isCurrent) _sheetKey.currentState?._endDrag(details);
         },
         child: super.buildModalBarrier(),
       );
@@ -1197,6 +1197,8 @@ class _PickerSheet extends StatelessWidget {
         width: math.min(MediaQuery.sizeOf(context).width, 480),
         height: height,
         child: _SwipeDown(
+          key: (ModalRoute.of(context) as _PickerSheetRoute?)?._sheetKey,
+          allowUpwardPull: true,
           decoration: BoxDecoration(
             color: _Palette(context).surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -1240,12 +1242,15 @@ class _PickerSheet extends StatelessWidget {
 
 class _SwipeDown extends StatefulWidget {
   const _SwipeDown({
+    super.key,
     required this.child,
+    this.allowUpwardPull = false,
     this.dismissFromScroll = false,
     this.decoration,
   });
 
   final Widget child;
+  final bool allowUpwardPull;
   final bool dismissFromScroll;
   final BoxDecoration? decoration;
 
@@ -1254,14 +1259,36 @@ class _SwipeDown extends StatefulWidget {
 }
 
 class _SwipeDownState extends State<_SwipeDown> {
-  double _offset = 0;
+  static const double _upwardPullLimit = 32;
+  double _dragOffset = 0;
   double _pull = 0;
   bool _dragging = false;
 
+  double get _offset {
+    if (_dragOffset >= 0) return _dragOffset;
+    return _upwardPullLimit * _dragOffset / (_upwardPullLimit - _dragOffset);
+  }
+
   void _reset() => setState(() {
-        _offset = 0;
+        _dragOffset = 0;
         _dragging = false;
       });
+
+  void _startDrag() => setState(() => _dragging = true);
+
+  void _updateDrag(DragUpdateDetails details) => setState(() {
+        final nextOffset = _dragOffset + details.delta.dy;
+        _dragOffset =
+            widget.allowUpwardPull ? nextOffset : math.max(0, nextOffset);
+      });
+
+  void _endDrag(DragEndDetails details) {
+    if (_isDismissSwipe(_offset, details.primaryVelocity)) {
+      Navigator.pop(context);
+    } else {
+      _reset();
+    }
+  }
 
   bool _onScroll(ScrollNotification notification) {
     if (!widget.dismissFromScroll ||
@@ -1290,50 +1317,64 @@ class _SwipeDownState extends State<_SwipeDown> {
   @override
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: (_) => setState(() => _dragging = true),
-        onVerticalDragUpdate: (details) => setState(() {
-          _offset = math.max(0, _offset + details.delta.dy);
-        }),
+        onVerticalDragStart: (_) => _startDrag(),
+        onVerticalDragUpdate: _updateDrag,
         onVerticalDragCancel: _reset,
-        onVerticalDragEnd: (details) {
-          if (_isDismissSwipe(_offset, details.primaryVelocity)) {
-            Navigator.pop(context);
-          } else {
-            _reset();
-          }
-        },
-        child: AnimatedContainer(
+        onVerticalDragEnd: _endDrag,
+        child: TweenAnimationBuilder<double>(
           duration: _dragging || MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          transform: Matrix4.translationValues(0, _offset, 0),
-          decoration: widget.decoration,
-          clipBehavior: widget.decoration == null ? Clip.none : Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                key: const ValueKey('sheet-drag-handle'),
-                width: double.infinity,
-                height: 24,
-                child: Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: _Palette(context).muted.withValues(alpha: .4),
-                      borderRadius: BorderRadius.circular(2),
+          tween: Tween<double>(begin: 0, end: _offset),
+          builder: (context, offset, child) => Transform.translate(
+            offset: Offset(0, offset),
+            child: Stack(
+              fit: StackFit.passthrough,
+              clipBehavior: Clip.none,
+              children: [
+                if (widget.decoration?.color
+                    case final Color color when offset < 0)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: offset,
+                    height: 1 - offset,
+                    child: ColoredBox(color: color),
+                  ),
+                child!,
+              ],
+            ),
+          ),
+          child: Container(
+            decoration: widget.decoration,
+            clipBehavior:
+                widget.decoration == null ? Clip.none : Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  key: const ValueKey('sheet-drag-handle'),
+                  width: double.infinity,
+                  height: 24,
+                  child: Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: _Palette(context).muted.withValues(alpha: .4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Flexible(
-                  child: NotificationListener<ScrollNotification>(
-                onNotification: _onScroll,
-                child: widget.child,
-              )),
-            ],
+                Flexible(
+                    child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: widget.child,
+                )),
+              ],
+            ),
           ),
         ),
       );
