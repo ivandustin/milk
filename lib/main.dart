@@ -892,81 +892,92 @@ class _IntakeLevelState extends State<_IntakeLevel>
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-        dimension: 132,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: widget.palette.surface,
-          ),
-          child: ClipOval(
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 132,
             child: AnimatedBuilder(
               animation: _animation,
-              builder: (context, child) {
-                final phase = _wave.value * 2 * math.pi;
-                return CustomPaint(
-                  painter: _MilkLevelPainter(
-                    _visibleLevel,
-                    phase,
-                    widget.palette.dark
-                        ? const Color(0xff3b6257)
-                        : const Color(0xffa8d8c9),
-                  ),
-                  child: child,
-                );
-              },
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${widget.percent}%',
-                      semanticsLabel:
-                          '${widget.percent} percent of the time-adjusted intake goal',
-                      style: const TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+              builder: (context, child) => CustomPaint(
+                painter: _MilkLevelPainter(
+                  _visibleLevel,
+                  _wave.value * 2 * math.pi,
+                  widget.palette.dark,
                 ),
               ),
             ),
           ),
-        ),
+          Text(
+            '${widget.percent}%',
+            semanticsLabel:
+                '${widget.percent} percent of the time-adjusted intake goal',
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          ),
+        ],
       );
 }
 
 class _MilkLevelPainter extends CustomPainter {
-  const _MilkLevelPainter(this.level, this.phase, this.color);
+  const _MilkLevelPainter(this.level, this.phase, this.dark);
 
   final double level;
   final double phase;
-  final Color color;
+  final bool dark;
+
+  // The outline includes the inlet, rounded stomach body, and curved outlet.
+  static final _stomach = Path()
+    ..moveTo(50, 7)
+    ..lineTo(66, 7)
+    ..cubicTo(65, 21, 67, 31, 73, 34)
+    ..cubicTo(82, 25, 97, 25, 109, 34)
+    ..cubicTo(129, 49, 127, 76, 111, 97)
+    ..cubicTo(96, 116, 75, 124, 53, 117)
+    ..cubicTo(33, 111, 30, 99, 19, 102)
+    ..cubicTo(16, 103, 14, 107, 14, 111)
+    ..lineTo(5, 107)
+    ..cubicTo(5, 93, 15, 85, 28, 86)
+    ..cubicTo(40, 87, 44, 92, 53, 85)
+    ..cubicTo(65, 75, 68, 60, 60, 47)
+    ..cubicTo(52, 35, 48, 24, 50, 7)
+    ..close();
+  static final _bounds = _stomach.getBounds();
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (level == 0) return;
-    final top = size.height * (1 - level);
-    final wave = math.min(12.0, math.min(top, size.height - top));
-    final tilt = wave * .45 * math.sin(phase);
-    final curl = wave * (1 + .25 * math.cos(phase));
-    final milk = Path()
-      ..moveTo(0, top + tilt)
-      ..cubicTo(size.width / 3, top - curl, size.width * 2 / 3, top + curl,
-          size.width, top - tilt)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(milk, Paint()..color = color);
+    canvas.save();
+    canvas.scale(size.width / 132, size.height / 132);
+    canvas.drawPath(
+      _stomach,
+      Paint()..color = dark ? const Color(0xffa54452) : const Color(0xffeb8b91),
+    );
+
+    if (level > 0) {
+      final top = _bounds.bottom - _bounds.height * level;
+      final wave =
+          math.min(10.0, math.min(top - _bounds.top, _bounds.bottom - top));
+      final tilt = wave * .45 * math.sin(phase);
+      final curl = wave * (1 + .25 * math.cos(phase));
+      final milk = Path()
+        ..moveTo(0, top + tilt)
+        ..cubicTo(44, top - curl, 88, top + curl, 132, top - tilt)
+        ..lineTo(132, 132)
+        ..lineTo(0, 132)
+        ..close();
+      canvas.save();
+      canvas.clipPath(_stomach);
+      canvas.drawPath(milk, Paint()..color = CupertinoColors.white);
+      canvas.restore();
+    }
+
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(_MilkLevelPainter oldDelegate) =>
       level != oldDelegate.level ||
       phase != oldDelegate.phase ||
-      color != oldDelegate.color;
+      dark != oldDelegate.dark;
 }
 
 class _Panel extends StatelessWidget {
