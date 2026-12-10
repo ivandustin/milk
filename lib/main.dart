@@ -382,11 +382,15 @@ class _DashboardState extends State<Dashboard> {
                           ],
                         ),
                       );
+                      final historyCutoff =
+                          now.subtract(const Duration(hours: 24));
+                      final recentFeeds = feeds.where((feed) =>
+                          feed.time.isAfter(historyCutoff) &&
+                          !feed.time.isAfter(now));
                       final latestFreshIndex =
                           feeds.indexWhere((feed) => !feed.reusedBottle);
-                      final latestFresh = latestFreshIndex < 0
-                          ? null
-                          : feeds[latestFreshIndex];
+                      final latestFresh =
+                          latestFreshIndex < 0 ? null : feeds[latestFreshIndex];
                       final history = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -394,12 +398,13 @@ class _DashboardState extends State<Dashboard> {
                           const SizedBox(height: 16),
                           _LogFeedAction(onPressed: addFeed),
                           const SizedBox(height: 12),
-                          if (feeds.isEmpty)
+                          if (recentFeeds.isEmpty)
                             _Panel(
                                 color: palette.blue,
-                                child: const Text('No feeds logged yet',
+                                child: const Text(
+                                    'No feeds logged in the last 24 hours',
                                     textAlign: TextAlign.center)),
-                          for (final feed in feeds) ...[
+                          for (final feed in recentFeeds) ...[
                             _feedRow(
                               feed,
                               now,

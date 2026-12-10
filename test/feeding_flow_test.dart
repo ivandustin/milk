@@ -35,7 +35,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No feeds logged yet'), findsNothing);
+    expect(find.text('No feeds logged in the last 24 hours'), findsNothing);
     expect((await SharedPreferences.getInstance()).getString('feeds'),
         contains('amount'));
   });
@@ -51,6 +51,8 @@ void main() {
 
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
+    expect(find.text('No feeds logged in the last 24 hours'), findsOneWidget);
+    expect(find.text('45 ml'), findsNothing);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.bySemanticsLabel('Log a feed'));
       await tester.pumpAndSettle();
@@ -82,9 +84,9 @@ void main() {
                   false),
         ))
         .map((text) => text.data);
-    expect(ages, hasLength(3));
+    expect(ages, hasLength(2));
     expect(ages.toSet(), hasLength(1));
-    expect(find.byIcon(CupertinoIcons.timer), findsNWidgets(3));
+    expect(find.byIcon(CupertinoIcons.timer), findsNWidgets(2));
     expect(find.bySemanticsLabel(RegExp('Reused bottle')), findsNWidgets(2));
   });
 
@@ -118,8 +120,13 @@ void main() {
 
   testWidgets('editing first use updates the bottle age of later feeds',
       (tester) async {
-    const firstUse = '2025-01-01T12:00:00.000';
-    const laterFeed = '2025-01-01T13:00:00.000';
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final now = DateTime.now();
+    final original = now.subtract(const Duration(hours: 2));
+    final firstUse = original.toIso8601String();
+    final laterFeed = now.subtract(const Duration(hours: 1)).toIso8601String();
     SharedPreferences.setMockInitialValues({
       'feeds': '[{"time":"$laterFeed","amount":45,"bottleTime":"$firstUse"},'
           '{"time":"$firstUse","amount":90}]',
@@ -138,7 +145,7 @@ void main() {
     await tester.ensureVisible(clock);
     await tester.tap(clock);
     await tester.pumpAndSettle();
-    final corrected = DateTime(2025, 1, 1, 11, 30);
+    final corrected = original.subtract(const Duration(minutes: 30));
     tester
         .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
         .onDateTimeChanged(corrected);
@@ -150,7 +157,11 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final feeds = jsonDecode(prefs.getString('feeds')!) as List;
     expect(feeds, [
-      {'time': laterFeed, 'amount': 45, 'bottleTime': corrected.toIso8601String()},
+      {
+        'time': laterFeed,
+        'amount': 45,
+        'bottleTime': corrected.toIso8601String()
+      },
       {'time': corrected.toIso8601String(), 'amount': 100},
     ]);
   });
@@ -200,8 +211,9 @@ void main() {
   });
   testWidgets('reveals Delete on swipe and confirms before removing a feed',
       (tester) async {
+    final time = DateTime.now().subtract(const Duration(hours: 23));
     SharedPreferences.setMockInitialValues({
-      'feeds': '[{"time":"2025-01-01T12:00:00","amount":90}]',
+      'feeds': '[{"time":"${time.toIso8601String()}","amount":90}]',
     });
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
