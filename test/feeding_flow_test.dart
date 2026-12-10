@@ -416,6 +416,15 @@ void main() {
       await tester.pump();
       expect(tester.getCenter(handle).dy, lessThan(restingPosition.dy));
       await pull.up();
+      var crossedRestingPosition = false;
+      var bouncedAgain = false;
+      for (var frame = 0; frame < 24; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final displacement = tester.getCenter(handle).dy - restingPosition.dy;
+        if (displacement > 1) crossedRestingPosition = true;
+        if (crossedRestingPosition && displacement < -1) bouncedAgain = true;
+      }
+      expect(bouncedAgain, isTrue);
       await tester.pumpAndSettle();
       expect(tester.getCenter(handle), restingPosition);
       expect(find.text('Delete feeding?'), findsOneWidget);

@@ -1258,35 +1258,69 @@ class _SwipeDown extends StatefulWidget {
   State<_SwipeDown> createState() => _SwipeDownState();
 }
 
-class _SwipeDownState extends State<_SwipeDown> {
+class _SwipeDownState extends State<_SwipeDown>
+    with SingleTickerProviderStateMixin {
   static const double _upwardPullLimit = 32;
+  static final _reboundSpring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 420,
+    ratio: .34,
+  );
+  late final _position = AnimationController.unbounded(vsync: this);
   double _dragOffset = 0;
   double _pull = 0;
-  bool _dragging = false;
 
   double get _offset {
     if (_dragOffset >= 0) return _dragOffset;
     return _upwardPullLimit * _dragOffset / (_upwardPullLimit - _dragOffset);
   }
 
-  void _reset() => setState(() {
-        _dragOffset = 0;
-        _dragging = false;
-      });
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
 
-  void _startDrag() => setState(() => _dragging = true);
+  void _reset([double velocity = 0]) {
+    if (MediaQuery.disableAnimationsOf(context) || _position.value == 0) {
+      _position.value = 0;
+    } else if (_position.value < 0) {
+      _position.animateWith(ScrollSpringSimulation(
+        _reboundSpring,
+        _position.value,
+        0,
+        (velocity * .4).clamp(-400.0, 400.0),
+        tolerance: const Tolerance(distance: .2, velocity: 5),
+      ));
+    } else {
+      _position.animateTo(
+        0,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
-  void _updateDrag(DragUpdateDetails details) => setState(() {
-        final nextOffset = _dragOffset + details.delta.dy;
-        _dragOffset =
-            widget.allowUpwardPull ? nextOffset : math.max(0, nextOffset);
-      });
+  void _startDrag() {
+    _position.stop();
+    final offset = _position.value;
+    final upwardOffset = math.max(offset, -_upwardPullLimit + 1);
+    _dragOffset = offset >= 0
+        ? offset
+        : _upwardPullLimit * upwardOffset / (_upwardPullLimit + upwardOffset);
+  }
+
+  void _updateDrag(DragUpdateDetails details) {
+    final nextOffset = _dragOffset + details.delta.dy;
+    _dragOffset = widget.allowUpwardPull ? nextOffset : math.max(0, nextOffset);
+    _position.value = _offset;
+  }
 
   void _endDrag(DragEndDetails details) {
     if (_isDismissSwipe(_offset, details.primaryVelocity)) {
       Navigator.pop(context);
     } else {
-      _reset();
+      _reset(details.primaryVelocity ?? 0);
     }
   }
 
@@ -1321,31 +1355,30 @@ class _SwipeDownState extends State<_SwipeDown> {
         onVerticalDragUpdate: _updateDrag,
         onVerticalDragCancel: _reset,
         onVerticalDragEnd: _endDrag,
-        child: TweenAnimationBuilder<double>(
-          duration: _dragging || MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
-          tween: Tween<double>(begin: 0, end: _offset),
-          builder: (context, offset, child) => Transform.translate(
-            offset: Offset(0, offset),
-            child: Stack(
-              fit: StackFit.passthrough,
-              clipBehavior: Clip.none,
-              children: [
-                if (widget.decoration?.color
-                    case final Color color when offset < 0)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: offset,
-                    height: 1 - offset,
-                    child: ColoredBox(color: color),
-                  ),
-                child!,
-              ],
-            ),
-          ),
+        child: AnimatedBuilder(
+          animation: _position,
+          builder: (context, child) {
+            final offset = _position.value;
+            return Transform.translate(
+              offset: Offset(0, offset),
+              child: Stack(
+                fit: StackFit.passthrough,
+                clipBehavior: Clip.none,
+                children: [
+                  if (widget.decoration?.color case final Color color
+                      when offset < 0)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: offset,
+                      height: 1 - offset,
+                      child: ColoredBox(color: color),
+                    ),
+                  child!,
+                ],
+              ),
+            );
+          },
           child: Container(
             decoration: widget.decoration,
             clipBehavior:

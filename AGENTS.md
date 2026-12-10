@@ -14,6 +14,7 @@
 - Support light and dark themes based on the system setting, with readable contrast in both.
 - Make extensive use of Flutter graphics and gentle animations, while keeping essential labels and controls accessible.
 - Design dedicated visuals and controls for each input, such as a bottle for volume and a clock for time.
+- For draggable surfaces that return to a resting position, make the pull feel resistant and use a damped spring on release. Scale the rebound with drag distance and release speed, allowing a smaller follow-up bounce before settling. Keep anchored surfaces visually continuous while they move, and return them immediately when reduced motion is enabled.
 - Use the shared page scroll physics for full-page scroll views so their edges bounce even when content fits on screen. Scope this setting to the page scroll view itself.
 - Keep the bottom system gesture area outside the dashboard scroll view so a swipe from the home indicator can open the iOS app switcher without scrolling the page. Use the larger of the reported bottom safe-area and system gesture insets, with a minimum of 34 logical pixels on iOS web because the browser may report zero. Keep normal scrolling and bounce above that area.
 
