@@ -434,7 +434,7 @@ class _DashboardState extends State<Dashboard> {
       children: [
         Flexible(
           child: _Panel(
-            color: palette.blue,
+            color: palette.feedAmount(feed.amount / goal),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Text(
               '${feed.amount} ml',
@@ -805,6 +805,14 @@ class _Palette {
   Color get accent => dark ? const Color(0xffddc4ef) : const Color(0xff634972);
   Color get onAccent =>
       dark ? const Color(0xff211c27) : const Color(0xffffffff);
+
+  Color feedAmount(double fractionOfGoal) {
+    final red = dark ? const Color(0xff713441) : const Color(0xffffc3ca);
+    if (fractionOfGoal <= 1) {
+      return Color.lerp(surface, mint, fractionOfGoal.clamp(.2, 1.0))!;
+    }
+    return Color.lerp(mint, red, (fractionOfGoal - 1).clamp(0.0, 1.0))!;
+  }
 }
 
 class _IntakeLevel extends StatefulWidget {
