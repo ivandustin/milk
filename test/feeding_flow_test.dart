@@ -8,6 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('adjusts and saves a feed from the bottle editor',
       (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.binding.setSurfaceSize(const Size(375, 667));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
@@ -38,6 +41,9 @@ void main() {
   });
   testWidgets('reused bottles keep their first feeding time after reload',
       (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     const firstFeed = '2025-01-01T12:00:00.000';
     SharedPreferences.setMockInitialValues({
       'feeds': '[{"time":"$firstFeed","amount":45}]',
@@ -120,6 +126,7 @@ void main() {
 
   testWidgets('shows estimated intake separately from logged milk',
       (tester) async {
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final time = DateTime.now().subtract(const Duration(hours: 1));
     SharedPreferences.setMockInitialValues({
       'hours': 2.0,
@@ -127,7 +134,14 @@ void main() {
     });
 
     await tester.pumpWidget(const LittleSips());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 12));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
     await tester.pumpAndSettle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
 
     expect(find.text('67%'), findsOneWidget);
     expect(find.text('60 ml'), findsOneWidget);

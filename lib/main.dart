@@ -821,7 +821,7 @@ class _IntakeMetric extends StatelessWidget {
       );
 }
 
-class _IntakeLevel extends StatelessWidget {
+class _IntakeLevel extends StatefulWidget {
   const _IntakeLevel({
     required this.progress,
     required this.percent,
@@ -833,38 +833,103 @@ class _IntakeLevel extends StatelessWidget {
   final _Palette palette;
 
   @override
+  State<_IntakeLevel> createState() => _IntakeLevelState();
+}
+
+class _IntakeLevelState extends State<_IntakeLevel>
+    with TickerProviderStateMixin {
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  late final _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
+  late final _animation = Listenable.merge([_motion, _wave]);
+  late var _level = Tween(begin: 0.0, end: widget.progress);
+  bool _reduceMotion = false;
+
+  double get _visibleLevel =>
+      _level.transform(Curves.easeInOutCubic.transform(_motion.value));
+
+  @override
+  void initState() {
+    super.initState();
+    _motion.addStatusListener(_updateWave);
+    if (widget.progress > 0) _motion.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) _motion.value = 1;
+    _updateWave(_motion.status);
+  }
+
+  @override
+  void didUpdateWidget(covariant _IntakeLevel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.progress == widget.progress) return;
+    _level = Tween(begin: _visibleLevel, end: widget.progress);
+    if (_reduceMotion) {
+      _motion.value = 1;
+    } else {
+      _motion.forward(from: 0);
+    }
+  }
+
+  void _updateWave(AnimationStatus status) {
+    final showsSurface = widget.progress > 0 && widget.progress < 1;
+    if (!_reduceMotion && (showsSurface || status == AnimationStatus.forward)) {
+      if (!_wave.isAnimating) _wave.repeat();
+    } else {
+      _wave.stop();
+      _wave.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => SizedBox.square(
         dimension: 132,
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: palette.surface,
+            color: widget.palette.surface,
           ),
           child: ClipOval(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: progress),
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 360),
-              curve: Curves.easeOutCubic,
-              builder: (context, level, child) => CustomPaint(
-                painter: _MilkLevelPainter(
-                  level,
-                  palette.dark
-                      ? const Color(0xff3b6257)
-                      : const Color(0xffa8d8c9),
-                ),
-                child: child,
-              ),
+            child: AnimatedBuilder(
+              animation: _animation,
+              builder: (context, child) {
+                final phase = _wave.value * 2 * math.pi;
+                return CustomPaint(
+                  painter: _MilkLevelPainter(
+                    _visibleLevel,
+                    phase,
+                    widget.palette.dark
+                        ? const Color(0xff3b6257)
+                        : const Color(0xffa8d8c9),
+                  ),
+                  child: child,
+                );
+              },
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      '$percent%',
+                      '${widget.percent}%',
                       semanticsLabel:
-                          '$percent percent of the time-adjusted intake goal',
+                          '${widget.percent} percent of the time-adjusted intake goal',
                       style: const TextStyle(
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
@@ -880,9 +945,10 @@ class _IntakeLevel extends StatelessWidget {
 }
 
 class _MilkLevelPainter extends CustomPainter {
-  const _MilkLevelPainter(this.level, this.color);
+  const _MilkLevelPainter(this.level, this.phase, this.color);
 
   final double level;
+  final double phase;
   final Color color;
 
   @override
@@ -890,10 +956,12 @@ class _MilkLevelPainter extends CustomPainter {
     if (level == 0) return;
     final top = size.height * (1 - level);
     final wave = math.min(12.0, math.min(top, size.height - top));
+    final tilt = wave * .45 * math.sin(phase);
+    final curl = wave * (1 + .25 * math.cos(phase));
     final milk = Path()
-      ..moveTo(0, top)
-      ..cubicTo(size.width / 3, top - wave, size.width * 2 / 3, top + wave,
-          size.width, top)
+      ..moveTo(0, top + tilt)
+      ..cubicTo(size.width / 3, top - curl, size.width * 2 / 3, top + curl,
+          size.width, top - tilt)
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
@@ -902,7 +970,9 @@ class _MilkLevelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MilkLevelPainter oldDelegate) =>
-      level != oldDelegate.level || color != oldDelegate.color;
+      level != oldDelegate.level ||
+      phase != oldDelegate.phase ||
+      color != oldDelegate.color;
 }
 
 class _Panel extends StatelessWidget {
