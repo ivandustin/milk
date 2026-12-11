@@ -130,7 +130,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const LittleSips());
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Log a feed'));
+    expect(find.bySemanticsLabel('Total logged\n0 millilitres'), findsOneWidget);
+    expect(find.bySemanticsLabel('Feeds logged\n0'), findsOneWidget);
+    expect(find.bySemanticsLabel('Last feed\nNone yet'), findsOneWidget);
+    expect(find.text('No feeds in the previous 7 days'), findsOneWidget);
+    final logFeed = find.bySemanticsLabel('Log a feed');
+    await tester.ensureVisible(logFeed);
+    await tester.tap(logFeed);
     await tester.pumpAndSettle();
 
     final bottle = find.bySemanticsLabel('Bottle volume');
@@ -167,7 +173,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Decrease by 10 ml'));
     await tester.pumpAndSettle();
-    expect(find.text('0 ml'), findsOneWidget);
+    expect(tester.getSemantics(find.bySemanticsLabel('Bottle volume')).value,
+        '0 millilitres');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(CupertinoButton, '0 ml'), findsOneWidget);
@@ -329,6 +336,68 @@ void main() {
       },
       {'time': corrected.toIso8601String(), 'amount': 100},
     ]);
+  });
+
+  testWidgets('summarizes today and averages logged days in the previous week',
+      (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day);
+    final yesterday = midnight.subtract(const Duration(minutes: 1));
+    final weekStart = DateTime(now.year, now.month, now.day - 7);
+    SharedPreferences.setMockInitialValues({
+      'feeds': jsonEncode([
+        Feed(now.add(const Duration(minutes: 1)), 100).toJson(),
+        Feed(midnight, 60).toJson(),
+        Feed(now, 45, bottleTime: yesterday).toJson(),
+        Feed(yesterday, 80).toJson(),
+        Feed(yesterday.subtract(const Duration(hours: 1)), 35).toJson(),
+        Feed(weekStart, 100).toJson(),
+        Feed(weekStart.subtract(const Duration(minutes: 1)), 500).toJson(),
+      ]),
+    });
+
+    await tester.pumpWidget(const LittleSips());
+    await tester.pumpAndSettle();
+
+    final heading = find.text('Today summary');
+    expect(heading, findsOneWidget);
+    expect(tester.getTopLeft(heading).dy,
+        greaterThan(tester.getBottomLeft(find.text('Intake goal')).dy));
+    expect(find.bySemanticsLabel('Total logged\n105 millilitres'), findsOneWidget);
+    final hour = (now.hour + 11) % 12 + 1;
+    final minute = now.minute.toString().padLeft(2, '0');
+    final period = now.hour < 12 ? 'AM' : 'PM';
+    final feedCount = find.text('Feeds logged');
+    final lastFeed = find.text('Last feed');
+    expect(find.bySemanticsLabel('Feeds logged\n2'), findsOneWidget);
+    expect(find.bySemanticsLabel('Last feed\n$hour:$minute $period'),
+        findsOneWidget);
+    expect(tester.getTopLeft(feedCount).dy, tester.getTopLeft(lastFeed).dy);
+    final average = find.text('7-day average');
+    final averageValue = find.text('108 ml/day');
+    expect(tester.getTopLeft(average).dy,
+        greaterThan(tester.getBottomLeft(lastFeed).dy));
+    expect(
+        find.bySemanticsLabel(
+            '7-day average\n2 of 7 days logged\n108 millilitres per day'),
+        findsOneWidget);
+
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(lastFeed).dy,
+        greaterThan(tester.getBottomLeft(feedCount).dy));
+    expect(tester.getTopLeft(averageValue).dy,
+        greaterThan(tester.getBottomLeft(find.text('2 of 7 days logged')).dy));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('shows estimated intake separately from logged milk',

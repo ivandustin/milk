@@ -299,6 +299,32 @@ class _DashboardState extends State<Dashboard> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final startOfAverageWindow = DateTime(now.year, now.month, now.day - 7);
+    var todayTotal = 0;
+    var todayCount = 0;
+    DateTime? lastFeedToday;
+    var previousDaysTotal = 0;
+    final loggedDays = <DateTime>{};
+    for (final feed in feeds) {
+      if (feed.time.isBefore(startOfAverageWindow) || feed.time.isAfter(now)) {
+        continue;
+      }
+      if (feed.time.isBefore(startOfToday)) {
+        final time = feed.time.toLocal();
+        loggedDays.add(DateTime(time.year, time.month, time.day));
+        previousDaysTotal += feed.amount;
+        continue;
+      }
+      todayTotal += feed.amount;
+      todayCount++;
+      if (lastFeedToday == null || feed.time.isAfter(lastFeedToday)) {
+        lastFeedToday = feed.time;
+      }
+    }
+    final dailyAverage = loggedDays.isEmpty
+        ? null
+        : (previousDaysTotal / loggedDays.length).round();
     final window = Duration(seconds: (hours * 3600).round());
     final cutoff = now.subtract(window);
     final recent = feeds
@@ -469,18 +495,35 @@ class _DashboardState extends State<Dashboard> {
                           ],
                         ],
                       );
+                      final intakeCards = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          intake,
+                          const SizedBox(height: 16),
+                          _TodaySummary(
+                            palette: palette,
+                            total: todayTotal,
+                            count: todayCount,
+                            lastFeed: lastFeedToday == null
+                                ? null
+                                : clock(lastFeedToday.toLocal()),
+                            dailyAverage: dailyAverage,
+                            daysWithFeeds: loggedDays.length,
+                          ),
+                        ],
+                      );
                       return constraints.maxWidth >= 720
                           ? Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                  Expanded(flex: 4, child: intake),
+                                  Expanded(flex: 4, child: intakeCards),
                                   const SizedBox(width: 32),
                                   Expanded(flex: 6, child: history),
                                 ])
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                  intake,
+                                  intakeCards,
                                   const SizedBox(height: 32),
                                   history,
                                 ]);
@@ -1096,6 +1139,139 @@ class _Panel extends StatelessWidget {
             color: color, borderRadius: BorderRadius.circular(24)),
         child: Padding(padding: padding, child: child),
       );
+}
+
+class _TodaySummary extends StatelessWidget {
+  const _TodaySummary({
+    required this.palette,
+    required this.total,
+    required this.count,
+    required this.lastFeed,
+    required this.dailyAverage,
+    required this.daysWithFeeds,
+  });
+
+  final _Palette palette;
+  final int total;
+  final int count;
+  final String? lastFeed;
+  final int? dailyAverage;
+  final int daysWithFeeds;
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = TextStyle(fontSize: 14, color: palette.muted);
+    return _Panel(
+      color: palette.peach,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: const Text('Today summary', style: _section),
+                ),
+                const SizedBox(height: 10),
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Total logged', style: caption),
+                      Text(
+                        '$total ml',
+                        semanticsLabel: '$total millilitres',
+                        style: TextStyle(
+                          color: palette.accent,
+                          fontSize: 36,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(builder: (context, constraints) {
+                  const gap = 16.0;
+                  final minWidth = MediaQuery.textScalerOf(context).scale(90);
+                  final width = constraints.maxWidth >= 2 * minWidth + gap
+                      ? (constraints.maxWidth - gap) / 2
+                      : constraints.maxWidth;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: 10,
+                    children: [
+                      for (final (label, value) in [
+                        ('Feeds logged', '$count'),
+                        ('Last feed', lastFeed ?? 'None yet'),
+                      ])
+                        SizedBox(
+                          width: width,
+                          child: MergeSemantics(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(label, style: caption),
+                                const SizedBox(height: 2),
+                                Text(value, style: _strong),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                }),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: palette.blue,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(24),
+              ),
+            ),
+            child: MergeSemantics(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('7-day average', style: _strong),
+                      const SizedBox(height: 2),
+                      Text(
+                        daysWithFeeds == 0
+                            ? 'No feeds in the previous 7 days'
+                            : '$daysWithFeeds of 7 days logged',
+                        style: caption,
+                      ),
+                    ],
+                  ),
+                  if (dailyAverage case final average?)
+                    Text(
+                      '$average ml/day',
+                      semanticsLabel: '$average millilitres per day',
+                      style: _section.copyWith(color: palette.accent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Control extends StatelessWidget {
