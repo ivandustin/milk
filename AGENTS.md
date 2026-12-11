@@ -13,6 +13,7 @@
 - Scroll the content beneath the header with responsive horizontal padding and space above the bottom gesture area. Use rounded cards with soft pastel fills, consistent internal padding, and readable text in both themes.
 - Let users dismiss secondary full-screen pages by swiping down or swiping from left to right. Move the page with the drag in the swipe direction, continue in that direction on dismissal, and return the page to its starting position if the gesture is canceled or falls short. Keep the X button available and avoid intercepting normal scrolling or system gestures.
 - Use a simple, modern design with a soft pastel palette and readable contrast in system light and dark themes.
+- For dashboard cards, use a rounded outer shape, a bold left-aligned title, and consistent padding. Give the primary value the most visual emphasis. Group supporting information in full-width rows with distinct themed backgrounds, placing labels on the left and comparable values on the right. Let rows stack when space is tight or text is enlarged. Add a right chevron to the header when tapping the card opens another page.
 - Use clear labels, accessible controls, and dedicated visuals for inputs such as feed volume and time.
 - Keep drag and scroll interactions responsive. Honor reduced-motion preferences and leave room for system gestures.
 - Use a consistent bottom-card style for pickers and confirmations, with clear actions and easy dismissal.

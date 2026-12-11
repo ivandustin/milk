@@ -396,79 +396,120 @@ class _DashboardState extends State<Dashboard> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
                     child: LayoutBuilder(builder: (context, constraints) {
+                      const estimateRowPadding =
+                          EdgeInsets.symmetric(horizontal: 20, vertical: 14);
+                      final estimateCaption =
+                          TextStyle(fontSize: 14, color: palette.muted);
                       final intake = _Panel(
                         color: palette.mint,
+                        padding: EdgeInsets.zero,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('Feed estimate', style: _section),
-                            const SizedBox(height: 8),
-                            LayoutBuilder(builder: (context, constraints) {
-                              final level = _IntakeLevel(
-                                progress: progress.clamp(0.0, 1.0),
-                                percent: percent,
-                                palette: palette,
-                              );
-                              final metrics = Column(
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Semantics(
+                                          header: true,
+                                          child: const Text(
+                                              'Estimated milk remaining',
+                                              style: _section),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Icon(CupertinoIcons.chevron_right,
+                                          size: 16, color: palette.muted),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  OverflowBar(
+                                    alignment: MainAxisAlignment.spaceBetween,
+                                    overflowAlignment:
+                                        OverflowBarAlignment.start,
+                                    spacing: 12,
+                                    overflowSpacing: 8,
+                                    children: [
+                                      _IntakeLevel(
+                                        progress: progress.clamp(0.0, 1.0),
+                                        percent: percent,
+                                        palette: palette,
+                                      ),
+                                      Text(
+                                        '$estimated ml',
+                                        textAlign: TextAlign.end,
+                                        style: _section.copyWith(
+                                          fontSize: 36,
+                                          letterSpacing: -0.8,
+                                          color: palette.accent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ColoredBox(
+                              color: palette.surface,
+                              child: Padding(
+                                padding: estimateRowPadding,
+                                child: MergeSemantics(
+                                  child: OverflowBar(
+                                    alignment: MainAxisAlignment.spaceBetween,
+                                    overflowAlignment: OverflowBarAlignment.end,
+                                    spacing: 12,
+                                    overflowSpacing: 4,
+                                    children: [
+                                      const Text('Usual feed amount',
+                                          style: _strong),
+                                      Text(
+                                        '$goal ml',
+                                        style: _section.copyWith(
+                                          fontSize: 20,
+                                          color: palette.accent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (remaining > 0)
+                              ColoredBox(
+                                color: palette.gold,
+                                child: Padding(
+                                  padding: estimateRowPadding,
+                                  child: Text(
+                                    '$remaining ml to reach the usual feed amount',
+                                    style: _strong,
+                                  ),
+                                ),
+                              ),
+                            Container(
+                              padding: estimateRowPadding,
+                              decoration: BoxDecoration(
+                                color: palette.blue,
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(24),
+                                ),
+                              ),
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${remaining.abs()} ml',
-                                    style: TextStyle(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -1,
-                                      color: palette.accent,
-                                    ),
-                                  ),
-                                  Text(
-                                    remaining < 0
-                                        ? 'More than a usual feed'
-                                        : remaining == 0
-                                            ? 'Matches a usual feed'
-                                            : 'Short of a usual feed',
+                                    '$total ml logged in the last $durationLabel',
                                     style: _strong,
                                   ),
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 4),
                                   Text(
-                                    '$estimated ml estimated remaining',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: palette.muted,
-                                    ),
+                                    'The estimate decreases over time based on your usual feed settings. Babies’ needs vary.',
+                                    style: estimateCaption,
                                   ),
                                 ],
-                              );
-                              if (constraints.maxWidth < 252 ||
-                                  MediaQuery.textScalerOf(context).scale(16) >
-                                      22) {
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    metrics,
-                                    const SizedBox(height: 16),
-                                    Center(child: level),
-                                  ],
-                                );
-                              }
-                              return Row(children: [
-                                level,
-                                const SizedBox(width: 18),
-                                Expanded(child: metrics),
-                              ]);
-                            }),
-                            const SizedBox(height: 22),
-                            Text(
-                              '$total ml logged in the last $durationLabel',
-                              style: _strong,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'One feed is set to $goal ml and expected to last $durationLabel. The estimate counts down over time using these settings. Babies’ needs vary.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: palette.muted,
                               ),
                             ),
                           ],
@@ -1342,9 +1383,18 @@ class _FeedingSummary extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(
-                  header: true,
-                  child: const Text('Feeding summary', style: _section),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: const Text('Feeding summary', style: _section),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Icon(CupertinoIcons.chevron_right,
+                        size: 16, color: palette.muted),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 MergeSemantics(

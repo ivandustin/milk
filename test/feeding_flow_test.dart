@@ -100,7 +100,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    final settings = find.text('Feed estimate');
+    final settings = find.text('Estimated milk remaining');
     await tester.ensureVisible(settings);
     await tester.tap(settings);
     await tester.pumpAndSettle();
@@ -388,8 +388,10 @@ void main() {
 
     final heading = find.text('Feeding summary');
     expect(heading, findsOneWidget);
-    expect(tester.getTopLeft(heading).dy,
-        greaterThan(tester.getBottomLeft(find.text('Feed estimate')).dy));
+    expect(
+        tester.getTopLeft(heading).dy,
+        greaterThan(
+            tester.getBottomLeft(find.text('Estimated milk remaining')).dy));
     final today = find.text('105 ml');
     final yesterdayTotal = find.text('115 ml');
     expect(find.bySemanticsLabel('Yesterday\n2 feeds\n115 millilitres logged'),
@@ -478,9 +480,10 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
 
     expect(find.text('83%'), findsOneWidget);
-    expect(find.text('75 ml estimated remaining'), findsOneWidget);
-    expect(find.text('15 ml'), findsOneWidget);
-    expect(find.text('Short of a usual feed'), findsOneWidget);
+    expect(find.text('75 ml'), findsOneWidget);
+    expect(find.text('Usual feed amount'), findsOneWidget);
+    expect(find.text('90 ml'), findsOneWidget);
+    expect(find.text('15 ml to reach the usual feed amount'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 
@@ -502,8 +505,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('$estimated%'), findsOneWidget);
-      expect(find.text('$estimated ml estimated remaining'), findsOneWidget);
-      expect(find.text('${100 - estimated} ml'), findsOneWidget);
+      final estimateCard = find.ancestor(
+        of: find.text('Estimated milk remaining'),
+        matching: find.byType(CupertinoButton),
+      );
+      expect(
+        find.descendant(of: estimateCard, matching: find.text('$estimated ml')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: estimateCard, matching: find.text('100 ml')),
+        findsOneWidget,
+      );
+      expect(find.text('${100 - estimated} ml to reach the usual feed amount'),
+          findsOneWidget);
       expect(
           find.text('$logged ml logged in the last 2 hours'), findsOneWidget);
     });
@@ -516,11 +531,9 @@ void main() {
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.slider_horizontal_3), findsNothing);
-    final card = find.ancestor(
-      of: find.text('Feed estimate'),
-      matching: find.byType(CupertinoButton),
-    );
-    await tester.tapAt(tester.getBottomRight(card) - const Offset(12, 12));
+    final estimateHeading = find.text('Estimated milk remaining');
+    await tester.ensureVisible(estimateHeading);
+    await tester.tap(estimateHeading);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(CupertinoIcons.chevron_up_chevron_down).at(1));
     await tester.pumpAndSettle();
@@ -614,7 +627,7 @@ void main() {
 
     for (final (entry, content) in [
       (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
-      (find.text('Feed estimate'), find.text('Usual feed')),
+      (find.text('Estimated milk remaining'), find.text('Usual feed')),
     ]) {
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -633,7 +646,7 @@ void main() {
 
     for (final (entry, content) in [
       (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
-      (find.text('Feed estimate'), find.text('Usual feed')),
+      (find.text('Estimated milk remaining'), find.text('Usual feed')),
       (find.text('Feeding summary'), find.text('No feeds logged yet')),
     ]) {
       await tester.ensureVisible(entry);
@@ -658,7 +671,7 @@ void main() {
     final close = find.byIcon(CupertinoIcons.xmark);
     for (final entry in [
       find.bySemanticsLabel('Log a feed'),
-      find.text('Feed estimate'),
+      find.text('Estimated milk remaining'),
       find.text('Feeding summary'),
     ]) {
       await tester.ensureVisible(entry);
