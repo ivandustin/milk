@@ -8,6 +8,8 @@
 
 ## Design and interaction
 
+- For secondary full-screen pages, use the themed background and a centered, responsive content column with a shared maximum width. Place a fixed header inside the safe area with an accessible X dismiss button on the left and a bold, left-aligned title beside it.
+- Scroll the content beneath the header with responsive horizontal padding and space above the bottom gesture area. Use rounded cards with soft pastel fills, consistent internal padding, and readable text in both themes.
 - Use a simple, modern design with a soft pastel palette and readable contrast in system light and dark themes.
 - Use clear labels, accessible controls, and dedicated visuals for inputs such as feed volume and time.
 - Keep drag and scroll interactions responsive. Honor reduced-motion preferences and leave room for system gestures.

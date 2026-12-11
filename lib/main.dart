@@ -296,6 +296,30 @@ class _DashboardState extends State<Dashboard> {
     await _save();
   }
 
+  void _showDailyStats() {
+    final now = DateTime.now();
+    final stats = <DateTime, ({int total, int count})>{};
+    for (final feed in feeds) {
+      if (feed.time.isAfter(now)) continue;
+      final localTime = feed.time.toLocal();
+      final day = DateTime(localTime.year, localTime.month, localTime.day);
+      final previous = stats[day] ?? (total: 0, count: 0);
+      stats[day] =
+          (total: previous.total + feed.amount, count: previous.count + 1);
+    }
+    final days = stats.keys.toList()..sort((a, b) => b.compareTo(a));
+    final page = _DailyFeedingStats(days: days, stats: stats);
+    Navigator.of(context).push(
+      MediaQuery.disableAnimationsOf(context)
+          ? PageRouteBuilder<void>(
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+              pageBuilder: (_, __, ___) => page,
+            )
+          : CupertinoPageRoute<void>(builder: (_) => page),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -362,19 +386,12 @@ class _DashboardState extends State<Dashboard> {
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
-    // iOS browsers can report no safe area even near the home indicator.
-    final webGestureInset =
-        kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? 34.0 : 0.0;
-    final bottomGestureInset = math.max(
-      math.max(safePadding.bottom, webGestureInset),
-      MediaQuery.systemGestureInsetsOf(context).bottom,
-    );
     return CupertinoPageScaffold(
       child: !loaded
           ? const SafeArea(child: _LoadingScreen())
           : Container(
               constraints: const BoxConstraints.expand(),
-              padding: EdgeInsets.only(bottom: bottomGestureInset),
+              padding: EdgeInsets.only(bottom: _bottomGestureInset(context)),
               child: SingleChildScrollView(
                 physics: _pageScrollPhysics,
                 padding: safePadding.copyWith(bottom: 0) +
@@ -511,6 +528,7 @@ class _DashboardState extends State<Dashboard> {
                           intake,
                           const SizedBox(height: 16),
                           _FeedingSummary(
+                            onPressed: _showDailyStats,
                             palette: palette,
                             total: todayTotal,
                             count: todayCount,
@@ -927,6 +945,16 @@ class _DeleteRevealClipper extends CustomClipper<Rect> {
       reveal != oldClipper.reveal || maxWidth != oldClipper.maxWidth;
 }
 
+double _bottomGestureInset(BuildContext context) {
+  // iOS browsers can report no safe area even near the home indicator.
+  final webGestureInset =
+      kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? 34.0 : 0.0;
+  return math.max(
+    math.max(MediaQuery.paddingOf(context).bottom, webGestureInset),
+    MediaQuery.systemGestureInsetsOf(context).bottom,
+  );
+}
+
 double _pageInset(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < 360) return 16;
@@ -1203,8 +1231,79 @@ class _Panel extends StatelessWidget {
       );
 }
 
+class _DailyFeedingStats extends StatelessWidget {
+  const _DailyFeedingStats({required this.days, required this.stats});
+
+  final List<DateTime> days;
+  final Map<DateTime, ({int total, int count})> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _Palette(context);
+    final localizations = CupertinoLocalizations.of(context);
+    final inset = _pageInset(context);
+    final padding = EdgeInsets.fromLTRB(inset, 20, inset, 32);
+    return _FullPage(
+      title: 'Daily feeding stats',
+      child: days.isEmpty
+          ? ListView(
+              physics: _pageScrollPhysics,
+              padding: padding,
+              children: [
+                _Panel(
+                  color: palette.blue,
+                  child: const Text('No feeds logged yet',
+                      textAlign: TextAlign.center),
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: _pageScrollPhysics,
+              padding: padding,
+              itemCount: days.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final day = days[index];
+                final (:total, :count) = stats[day]!;
+                return _Panel(
+                  color: palette.peach,
+                  child: MergeSemantics(
+                    child: OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      spacing: 12,
+                      overflowSpacing: 8,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${localizations.datePickerMediumDate(day)}, ${day.year}',
+                              style: _strong,
+                            ),
+                            Text(
+                              count == 1 ? '1 feed' : '$count feeds',
+                              style: TextStyle(color: palette.muted),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '$total ml',
+                          semanticsLabel: '$total millilitres logged',
+                          style: _section.copyWith(color: palette.accent),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
 class _FeedingSummary extends StatelessWidget {
   const _FeedingSummary({
+    required this.onPressed,
     required this.palette,
     required this.total,
     required this.count,
@@ -1215,6 +1314,7 @@ class _FeedingSummary extends StatelessWidget {
     required this.daysWithFeeds,
   });
 
+  final VoidCallback onPressed;
   final _Palette palette;
   final int total;
   final int count;
@@ -1231,7 +1331,7 @@ class _FeedingSummary extends StatelessWidget {
       fontSize: 20,
       color: palette.accent,
     );
-    return _Panel(
+    final card = _Panel(
       color: palette.peach,
       padding: EdgeInsets.zero,
       child: Column(
@@ -1244,7 +1344,12 @@ class _FeedingSummary extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: const Text('Feeding summary', style: _section),
+                  child: const Row(
+                    children: [
+                      Expanded(child: Text('Feeding summary', style: _section)),
+                      Icon(CupertinoIcons.chevron_forward, size: 18),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 MergeSemantics(
@@ -1372,6 +1477,15 @@ class _FeedingSummary extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(24),
+      onPressed: onPressed,
+      child: DefaultTextStyle(
+        style: DefaultTextStyle.of(context).style,
+        child: card,
       ),
     );
   }
@@ -1702,20 +1816,21 @@ class _SwipeDownState extends State<_SwipeDown>
       );
 }
 
-class _Editor extends StatelessWidget {
-  const _Editor(
+class _FullPage extends StatelessWidget {
+  const _FullPage(
       {required this.title,
       required this.child,
-      required this.save,
+      this.save,
       this.bottomAction = false});
   final String title;
   final Widget child;
-  final VoidCallback save;
+  final VoidCallback? save;
   final bool bottomAction;
 
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
         child: SafeArea(
+          minimum: EdgeInsets.only(bottom: _bottomGestureInset(context)),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
@@ -1728,16 +1843,16 @@ class _Editor extends StatelessWidget {
                       child: Row(children: [
                         _Control(
                             icon: CupertinoIcons.xmark,
-                            label: 'Cancel',
+                            label: save == null ? 'Close' : 'Cancel',
                             onPressed: () => Navigator.pop(context)),
                         const SizedBox(width: 8),
                         Expanded(child: Text(title, style: _section)),
-                        if (!bottomAction)
-                          _PrimaryAction(label: 'Save', onPressed: save),
+                        if (!bottomAction && save != null)
+                          _PrimaryAction(label: 'Save', onPressed: save!),
                       ]),
                     ),
                     Expanded(child: child),
-                    if (bottomAction)
+                    if (bottomAction && save != null)
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                             _pageInset(context), 12, _pageInset(context), 20),
@@ -1746,7 +1861,7 @@ class _Editor extends StatelessWidget {
                           child: _PrimaryAction(
                               label: 'Save',
                               icon: CupertinoIcons.check_mark,
-                              onPressed: save),
+                              onPressed: save!),
                         ),
                       ),
                   ])),
@@ -1960,7 +2075,7 @@ class _FeedEditorState extends State<_FeedEditor> {
 
     final previous = previousFeed;
 
-    return _Editor(
+    return _FullPage(
       title: widget.initial == null ? 'Log a feed' : 'Edit feed',
       bottomAction: true,
       save: () => Navigator.pop(
@@ -2183,7 +2298,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
   @override
   Widget build(BuildContext context) {
     final palette = _Palette(context);
-    return _Editor(
+    return _FullPage(
       title: 'Settings',
       save: save,
       bottomAction: true,

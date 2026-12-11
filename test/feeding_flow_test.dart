@@ -60,7 +60,7 @@ void main() {
     position.jumpTo(position.maxScrollExtent);
     await tester.pumpAndSettle();
 
-    final lastFeed = find.widgetWithText(CupertinoButton, '110 ml');
+    final lastFeed = _feedButton(110);
     expect(tester.getRect(lastFeed).bottom, lessThan(500 - 34));
     expect(lastFeed.hitTestable(), findsOneWidget);
   });
@@ -179,7 +179,7 @@ void main() {
         '0 millilitres');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CupertinoButton, '0 ml'), findsOneWidget);
+    expect(_feedButton(0), findsOneWidget);
 
     await tester.tap(logFeed);
     await tester.pumpAndSettle();
@@ -288,14 +288,14 @@ void main() {
     expect(freshIndicator, findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(CupertinoButton, '60 ml'),
+        of: _feedButton(60),
         matching: freshIndicator,
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(CupertinoButton, '45 ml'),
+        of: _feedButton(45),
         matching: find.text('5 min ago'),
       ),
       findsOneWidget,
@@ -323,7 +323,7 @@ void main() {
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
-    final entry = find.widgetWithText(CupertinoButton, '90 ml');
+    final entry = _feedButton(90);
     await tester.ensureVisible(entry);
     await tester.tap(entry);
     await tester.pumpAndSettle();
@@ -429,6 +429,27 @@ void main() {
             .getBottomLeft(find.text('Based on 2 of the previous 7 days'))
             .dy));
     expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(heading);
+    await tester.tap(heading);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daily feeding stats'), findsOneWidget);
+    expect(find.text('105 ml'), findsOneWidget);
+    expect(find.text('115 ml'), findsOneWidget);
+    expect(find.text('2 feeds'), findsNWidgets(2));
+    expect(tester.getTopLeft(find.text('105 ml')).dy,
+        lessThan(tester.getTopLeft(find.text('115 ml')).dy));
+    await tester.scrollUntilVisible(find.text('500 ml'), 100);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text('500 ml')).dy, lessThan(640));
+    expect(find.bySemanticsLabel(RegExp(r'1 feed\n500 millilitres logged')),
+        findsOneWidget);
+    final close = find.byIcon(CupertinoIcons.xmark);
+    expect(tester.widget<Icon>(close).semanticLabel, 'Close');
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(heading, findsOneWidget);
   });
 
   testWidgets('shows estimated remaining milk separately from logged milk',
@@ -513,7 +534,7 @@ void main() {
     });
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
-    final row = find.widgetWithText(CupertinoButton, '90 ml');
+    final row = _feedButton(90);
     await tester.ensureVisible(row);
     await tester.drag(row, const Offset(-100, 0));
     await tester.pumpAndSettle();
@@ -596,3 +617,11 @@ void main() {
     }
   });
 }
+
+Finder _feedButton(int amount) => find.descendant(
+      of: find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ObjectKey && (widget.key as ObjectKey).value is Feed,
+      ),
+      matching: find.widgetWithText(CupertinoButton, '$amount ml'),
+    );
