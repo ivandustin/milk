@@ -380,7 +380,7 @@ void main() {
     final heading = find.text('Today summary');
     expect(heading, findsOneWidget);
     expect(tester.getTopLeft(heading).dy,
-        greaterThan(tester.getBottomLeft(find.text('Intake goal')).dy));
+        greaterThan(tester.getBottomLeft(find.text('Feed estimate')).dy));
     expect(find.bySemanticsLabel('Total logged\n105 millilitres'), findsOneWidget);
     final hour = (now.hour + 11) % 12 + 1;
     final minute = now.minute.toString().padLeft(2, '0');
@@ -415,7 +415,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows estimated intake separately from logged milk',
+  testWidgets('shows estimated remaining milk separately from logged milk',
       (tester) async {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final time = DateTime.now().subtract(const Duration(hours: 1));
@@ -435,9 +435,9 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
 
     expect(find.text('83%'), findsOneWidget);
-    expect(find.text('75 ml estimated intake'), findsOneWidget);
+    expect(find.text('75 ml estimated remaining'), findsOneWidget);
     expect(find.text('15 ml'), findsOneWidget);
-    expect(find.text('Remaining to goal'), findsOneWidget);
+    expect(find.text('Below one feed'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 
@@ -459,14 +459,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('$estimated%'), findsOneWidget);
-      expect(find.text('$estimated ml estimated intake'), findsOneWidget);
+      expect(find.text('$estimated ml estimated remaining'), findsOneWidget);
       expect(find.text('${100 - estimated} ml'), findsOneWidget);
       expect(
           find.text('$logged ml logged in the last 2 hours'), findsOneWidget);
     });
   }
 
-  testWidgets('changes the goal period with the settings wheel',
+  testWidgets(
+      'changes how long a usual feed is expected to last with the settings wheel',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const LittleSips());
@@ -567,7 +568,7 @@ void main() {
       (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
       (
         find.byIcon(CupertinoIcons.slider_horizontal_3),
-        find.text('Intake goal')
+        find.text('Usual feed')
       ),
     ]) {
       await tester.tap(entry);

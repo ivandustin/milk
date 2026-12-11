@@ -351,6 +351,7 @@ class _DashboardState extends State<Dashboard> {
     final percent = (progress * 100).round();
     final hoursLabel =
         hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
+    final durationLabel = '$hoursLabel ${hours == 1 ? 'hour' : 'hours'}';
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
@@ -382,7 +383,8 @@ class _DashboardState extends State<Dashboard> {
                           children: [
                             Row(children: [
                               const Expanded(
-                                  child: Text('Intake goal', style: _section)),
+                                  child:
+                                      Text('Feed estimate', style: _section)),
                               _Control(
                                   icon: CupertinoIcons.slider_horizontal_3,
                                   label: 'Settings',
@@ -409,13 +411,15 @@ class _DashboardState extends State<Dashboard> {
                                   ),
                                   Text(
                                     remaining < 0
-                                        ? 'Above goal'
-                                        : 'Remaining to goal',
+                                        ? 'Above one feed'
+                                        : remaining == 0
+                                            ? 'Matches one feed'
+                                            : 'Below one feed',
                                     style: _strong,
                                   ),
                                   const SizedBox(height: 12),
                                   Text(
-                                    '$estimated ml estimated intake',
+                                    '$estimated ml estimated remaining',
                                     style: TextStyle(
                                       fontSize: 13,
                                       color: palette.muted,
@@ -444,12 +448,12 @@ class _DashboardState extends State<Dashboard> {
                             }),
                             const SizedBox(height: 22),
                             Text(
-                              '$total ml logged in the last $hoursLabel hours',
+                              '$total ml logged in the last $durationLabel',
                               style: _strong,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '$goal ml tracking goal. The estimate decreases at the goal rate over time. Babies’ needs vary.',
+                              'One feed is set to $goal ml and expected to last $durationLabel. The estimate counts down over time using these settings. Babies’ needs vary.',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: palette.muted,
@@ -649,9 +653,8 @@ class _DashboardState extends State<Dashboard> {
         ),
       ),
     );
-    final bottleIndicator = reusedBottle
-        ? (showBottleAge ? bottleAge : null)
-        : firstUse;
+    final bottleIndicator =
+        reusedBottle ? (showBottleAge ? bottleAge : null) : firstUse;
 
     final panel = _Panel(
       color: palette.surface,
@@ -1105,7 +1108,7 @@ class _IntakeLevelState extends State<_IntakeLevel>
           Text(
             '${widget.percent}%',
             semanticsLabel:
-                '${widget.percent} percent of the time-adjusted intake goal',
+                '${widget.percent} percent of the usual amount per feed, estimated remaining',
             style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
         ],
@@ -2148,7 +2151,10 @@ class _SettingsEditorState extends State<_SettingsEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Intake goal', style: _section),
+                const Text('Usual feed', style: _section),
+                const SizedBox(height: 8),
+                const Text(
+                    'Set how much your baby usually drinks in one feed and how long you expect it to last.'),
                 const SizedBox(height: 18),
                 LayoutBuilder(builder: (context, constraints) {
                   final fieldWidth = constraints.maxWidth >= 280
@@ -2160,10 +2166,11 @@ class _SettingsEditorState extends State<_SettingsEditor> {
                     children: [
                       SizedBox(
                           width: fieldWidth,
-                          child: _field('Amount', 'ml', goal)),
+                          child: _field('Amount per feed', 'ml', goal)),
                       SizedBox(
                           width: fieldWidth,
-                          child: _field('Over', 'hours', hours, decimal: true)),
+                          child: _field('Expected to last', 'hours', hours,
+                              decimal: true)),
                     ],
                   );
                 }),
@@ -2177,7 +2184,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
               child: _Panel(
                 color: palette.surface,
                 child: const Text(
-                  'Use a whole number for the milk amount. The goal period can include decimals. All values must be positive and at most 100,000.',
+                  'Use a whole number for the milk amount. The expected duration can include decimals. All values must be positive and at most 100,000.',
                 ),
               ),
             ),
