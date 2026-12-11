@@ -324,15 +324,17 @@ class _DashboardState extends State<Dashboard> {
     final startOfAverageWindow = DateTime(now.year, now.month, now.day - 7);
     var todayTotal = 0;
     var todayCount = 0;
-    DateTime? lastFeedToday;
+    DateTime? lastFeed;
     var yesterdayTotal = 0;
     var yesterdayCount = 0;
     var previousDaysTotal = 0;
     final loggedDays = <DateTime>{};
     for (final feed in feeds) {
-      if (feed.time.isBefore(startOfAverageWindow) || feed.time.isAfter(now)) {
-        continue;
+      if (feed.time.isAfter(now)) continue;
+      if (lastFeed == null || feed.time.isAfter(lastFeed)) {
+        lastFeed = feed.time;
       }
+      if (feed.time.isBefore(startOfAverageWindow)) continue;
       if (feed.time.isBefore(startOfToday)) {
         if (!feed.time.isBefore(startOfYesterday)) {
           yesterdayTotal += feed.amount;
@@ -345,10 +347,9 @@ class _DashboardState extends State<Dashboard> {
       }
       todayTotal += feed.amount;
       todayCount++;
-      if (lastFeedToday == null || feed.time.isAfter(lastFeedToday)) {
-        lastFeedToday = feed.time;
-      }
     }
+    final lastFeedToday =
+        lastFeed != null && !lastFeed.isBefore(startOfToday) ? lastFeed : null;
     final dailyAverage = loggedDays.isEmpty
         ? null
         : (previousDaysTotal / loggedDays.length).round();
@@ -427,36 +428,60 @@ class _DashboardState extends State<Dashboard> {
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  OverflowBar(
-                                    overflowAlignment:
-                                        OverflowBarAlignment.start,
-                                    spacing: 16,
-                                    overflowSpacing: 8,
-                                    children: [
-                                      _IntakeLevel(
-                                        progress: progress.clamp(0.0, 1.0),
-                                        palette: palette,
-                                      ),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      const gap = 16.0;
+                                      final detailsWidth =
+                                          MediaQuery.textScalerOf(context)
+                                              .scale(120);
+                                      final stacked = constraints.maxWidth <
+                                          _IntakeLevel.size +
+                                              gap +
+                                              detailsWidth;
+                                      return Flex(
+                                        direction: stacked
+                                            ? Axis.vertical
+                                            : Axis.horizontal,
+                                        spacing: gap,
                                         children: [
-                                          Text(
-                                            '$estimated ml',
-                                            style: _section.copyWith(
-                                              fontSize: 36,
-                                              letterSpacing: -0.8,
-                                              color: palette.accent,
+                                          _IntakeLevel(
+                                            progress: progress.clamp(0.0, 1.0),
+                                            palette: palette,
+                                          ),
+                                          Flexible(
+                                            flex: stacked ? 0 : 1,
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                Text(
+                                                  '$estimated ml',
+                                                  style: _section.copyWith(
+                                                    fontSize: 40,
+                                                    letterSpacing: -1,
+                                                    color: palette.accent,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '$percent% of a usual feed',
+                                                  style: _strong.copyWith(
+                                                    fontSize: 16,
+                                                  ),
+                                                ),
+                                                if (lastFeed != null) ...[
+                                                  const SizedBox(height: 8),
+                                                  Text(
+                                                    'Last feed ${_elapsedLabel(now.difference(lastFeed))} ago',
+                                                    style: estimateCaption
+                                                        .copyWith(fontSize: 13),
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '$percent% of a usual feed',
-                                            style: estimateCaption,
-                                          ),
                                         ],
-                                      ),
-                                    ],
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
@@ -1104,6 +1129,8 @@ class _IntakeLevel extends StatefulWidget {
     required this.palette,
   });
 
+  static const size = 132.0;
+
   final double progress;
   final _Palette palette;
 
@@ -1174,7 +1201,7 @@ class _IntakeLevelState extends State<_IntakeLevel>
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-        dimension: 132,
+        dimension: _IntakeLevel.size,
         child: AnimatedBuilder(
           animation: _animation,
           builder: (context, child) => CustomPaint(

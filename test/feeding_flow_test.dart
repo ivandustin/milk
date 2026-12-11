@@ -288,7 +288,13 @@ void main() {
 
     final timer = find.byIcon(CupertinoIcons.timer);
     expect(timer, findsNothing);
-    expect(find.text('<1 min ago'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _feedButton(60),
+        matching: find.text('<1 min ago'),
+      ),
+      findsOneWidget,
+    );
     final freshIndicator = find.text('First use');
     expect(freshIndicator, findsOneWidget);
     expect(
@@ -401,7 +407,24 @@ void main() {
     final hour = (now.hour + 11) % 12 + 1;
     final minute = now.minute.toString().padLeft(2, '0');
     final period = now.hour < 12 ? 'AM' : 'PM';
-    final lastFeed = find.text('Last feed');
+    final estimateCard = find.ancestor(
+      of: find.text('Estimated milk remaining'),
+      matching: find.byType(CupertinoButton),
+    );
+    expect(
+      find.descendant(
+        of: estimateCard,
+        matching: find.text('Last feed <1 min ago'),
+      ),
+      findsOneWidget,
+    );
+    final lastFeed = find.descendant(
+      of: find.ancestor(
+        of: heading,
+        matching: find.byType(CupertinoButton),
+      ),
+      matching: find.text('Last feed'),
+    );
     expect(
       find.bySemanticsLabel(
         'Today\n2 feeds\nLast feed\n$hour:$minute $period\n105 millilitres logged',
