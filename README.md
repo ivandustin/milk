@@ -2,15 +2,15 @@
 
 [Open Melk](https://ivandustin.github.io/milk/index.html)
 
-Melk is a milk feeding tracker that works in your browser without an account. Log and edit feeds in millilitres, see how long it’s been since a reused bottle was first recorded, and track feeds against a volume and time window you set.
+Melk is a milk feeding tracker that works in your browser without an account. Log feeds, see how much milk you’ve recorded, and check when a reused bottle was first used.
 
 Feeding history and settings stay in the browser you use. Clearing site data removes them.
 
 ## How tracking works
 
-- **Logged total** shows how much milk you recorded within the selected time window.
-- **Feed estimate** counts down over time using your configured feed amount and duration. The dashboard uses this estimate to show how far above or below one feed you are. Use it as a tracking aid. Babies’ needs vary.
-- **Bottle timer** shows elapsed time since the bottle’s first recorded use. It cannot determine whether the milk is safe to use.
+- **Logged total** shows how much milk you recorded over the time window you set for one usual feed.
+- **Feed estimate** starts from logged intake and counts down over time using your usual feed amount and duration. The dashboard shows the estimate as a percentage of one usual feed and how many millilitres it’s above or below that amount. Use it as a tracking aid. Babies’ needs vary.
+- **Bottle timer** appears on reused feed entries for the most recently started bottle. It shows elapsed time since the bottle’s first recorded use. It cannot determine whether the milk is safe to use.
 
 ## Install Melk
 
