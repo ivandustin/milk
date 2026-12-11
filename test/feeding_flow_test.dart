@@ -479,7 +479,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
 
-    expect(find.text('83%'), findsOneWidget);
+    expect(find.text('83% of a usual feed'), findsOneWidget);
     expect(find.text('75 ml'), findsOneWidget);
     expect(find.text('Usual feed amount'), findsOneWidget);
     expect(find.text('90 ml'), findsOneWidget);
@@ -504,7 +504,7 @@ void main() {
       await tester.pumpWidget(const Melk());
       await tester.pumpAndSettle();
 
-      expect(find.text('$estimated%'), findsOneWidget);
+      expect(find.text('$estimated% of a usual feed'), findsOneWidget);
       final estimateCard = find.ancestor(
         of: find.text('Estimated milk remaining'),
         matching: find.byType(CupertinoButton),

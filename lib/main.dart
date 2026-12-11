@@ -428,25 +428,33 @@ class _DashboardState extends State<Dashboard> {
                                   ),
                                   const SizedBox(height: 8),
                                   OverflowBar(
-                                    alignment: MainAxisAlignment.spaceBetween,
                                     overflowAlignment:
                                         OverflowBarAlignment.start,
-                                    spacing: 12,
+                                    spacing: 16,
                                     overflowSpacing: 8,
                                     children: [
                                       _IntakeLevel(
                                         progress: progress.clamp(0.0, 1.0),
-                                        percent: percent,
                                         palette: palette,
                                       ),
-                                      Text(
-                                        '$estimated ml',
-                                        textAlign: TextAlign.end,
-                                        style: _section.copyWith(
-                                          fontSize: 36,
-                                          letterSpacing: -0.8,
-                                          color: palette.accent,
-                                        ),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '$estimated ml',
+                                            style: _section.copyWith(
+                                              fontSize: 36,
+                                              letterSpacing: -0.8,
+                                              color: palette.accent,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '$percent% of a usual feed',
+                                            style: estimateCaption,
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
@@ -1093,12 +1101,10 @@ class _Palette {
 class _IntakeLevel extends StatefulWidget {
   const _IntakeLevel({
     required this.progress,
-    required this.percent,
     required this.palette,
   });
 
   final double progress;
-  final int percent;
   final _Palette palette;
 
   @override
@@ -1167,29 +1173,18 @@ class _IntakeLevelState extends State<_IntakeLevel>
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox.square(
-            dimension: 132,
-            child: AnimatedBuilder(
-              animation: _animation,
-              builder: (context, child) => CustomPaint(
-                painter: _MilkLevelPainter(
-                  _visibleLevel,
-                  _wave.value * 2 * math.pi,
-                  widget.palette.dark,
-                ),
-              ),
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 132,
+        child: AnimatedBuilder(
+          animation: _animation,
+          builder: (context, child) => CustomPaint(
+            painter: _MilkLevelPainter(
+              _visibleLevel,
+              _wave.value * 2 * math.pi,
+              widget.palette.dark,
             ),
           ),
-          Text(
-            '${widget.percent}%',
-            semanticsLabel:
-                '${widget.percent} percent of the usual amount per feed, estimated remaining',
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-          ),
-        ],
+        ),
       );
 }
 
