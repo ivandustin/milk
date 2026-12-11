@@ -104,6 +104,7 @@ void main() {
     await tester.ensureVisible(settings);
     await tester.tap(settings);
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField).first, '90');
     final hours = find.byIcon(CupertinoIcons.chevron_up_chevron_down).last;
     final settingsScroll = find
         .descendant(
@@ -147,10 +148,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final bottle = find.bySemanticsLabel('Bottle volume');
-    expect(find.text('90 ml'), findsOneWidget);
+    expect(find.text('0 ml'), findsOneWidget);
     await tester.dragFrom(tester.getCenter(bottle), const Offset(0, -100));
     await tester.pumpAndSettle();
-    expect(find.text('90 ml'), findsNothing);
+    expect(find.text('0 ml'), findsNothing);
 
     await tester.ensureVisible(find.byIcon(CupertinoIcons.clock));
     await tester.tap(find.byIcon(CupertinoIcons.clock));
@@ -163,8 +164,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No feeds logged in the last 24 hours'), findsNothing);
-    expect((await SharedPreferences.getInstance()).getString('feeds'),
-        contains('amount'));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('feeds'), contains('amount'));
+    expect(prefs.containsKey('goal'), isFalse);
+    expect(prefs.containsKey('hours'), isFalse);
   });
   testWidgets('saves zero volume and reuses the prepared bottle',
       (tester) async {
@@ -497,6 +500,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final time = DateTime.now().subtract(const Duration(hours: 1));
     SharedPreferences.setMockInitialValues({
+      'goal': 90,
       'hours': 2.0,
       'feeds': jsonEncode([Feed(time, 120).toJson()]),
     });
@@ -563,10 +567,21 @@ void main() {
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.slider_horizontal_3), findsNothing);
+    final setupPrompt = find.text(
+        'Set your usual feed amount and expected duration to see an estimate.');
+    expect(setupPrompt, findsOneWidget);
+    expect(find.text('0% of a usual feed'), findsNothing);
     final estimateHeading = find.text('Estimated milk remaining');
     await tester.ensureVisible(estimateHeading);
     await tester.tap(estimateHeading);
     await tester.pumpAndSettle();
+    final fields = find.byType(CupertinoTextField);
+    for (final field in [fields.first, fields.last]) {
+      expect(
+          tester.widget<CupertinoTextField>(field).controller!.text, isEmpty);
+    }
+    await tester.enterText(fields.first, '90');
+    await tester.enterText(fields.last, '2.5');
     await tester.tap(find.byIcon(CupertinoIcons.chevron_up_chevron_down).at(1));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(CupertinoPicker), const Offset(0, -43));
@@ -576,6 +591,8 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getDouble('hours'), 3);
+    expect(setupPrompt, findsNothing);
+    expect(find.text('0% of a usual feed'), findsOneWidget);
   });
   testWidgets('reveals Delete on swipe and confirms before removing a feed',
       (tester) async {

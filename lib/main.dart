@@ -86,8 +86,8 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> {
   List<Feed> feeds = [];
-  int goal = 90;
-  double hours = 2.5;
+  int? goal;
+  double? hours;
   bool loaded = false;
   late Timer timer;
   @override
@@ -115,8 +115,8 @@ class _DashboardState extends State<Dashboard> {
     } catch (_) {
       feeds = [];
     }
-    goal = prefs.getInt('goal') ?? 90;
-    hours = (prefs.get('hours') as num?)?.toDouble() ?? 2.5;
+    goal = prefs.getInt('goal');
+    hours = (prefs.get('hours') as num?)?.toDouble();
     if (mounted) setState(() => loaded = true);
   }
 
@@ -126,8 +126,6 @@ class _DashboardState extends State<Dashboard> {
       'feeds',
       jsonEncode(feeds.map((f) => f.toJson()).toList()),
     );
-    await prefs.setInt('goal', goal);
-    await prefs.setDouble('hours', hours);
   }
 
   String clock(DateTime t) =>
@@ -203,7 +201,7 @@ class _DashboardState extends State<Dashboard> {
     final result = await Navigator.of(context).push<_Preferences>(
       _FullPage.route(
         context,
-        builder: (_) => _SettingsEditor(initial: _Preferences(goal, hours)),
+        builder: (_) => _SettingsEditor(initialGoal: goal, initialHours: hours),
       ),
     );
     if (result == null || !mounted) return;
@@ -211,7 +209,9 @@ class _DashboardState extends State<Dashboard> {
       goal = result.goal;
       hours = result.hours;
     });
-    await _save();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('goal', result.goal);
+    await prefs.setDouble('hours', result.hours);
   }
 
   Future<void> _showBottleInfo(Feed feed) async {
@@ -358,33 +358,6 @@ class _DashboardState extends State<Dashboard> {
     final dailyAverage = loggedDays.isEmpty
         ? null
         : (previousDaysTotal / loggedDays.length).round();
-    final window = Duration(seconds: (hours * 3600).round());
-    final cutoff = now.subtract(window);
-    final recent = feeds
-        .where((feed) => feed.time.isAfter(cutoff) && !feed.time.isAfter(now))
-        .toList();
-    final total = recent.fold(0, (sum, feed) => sum + feed.amount);
-    recent.sort((a, b) => a.time.compareTo(b.time));
-    final goalPerMicrosecond = goal / window.inMicroseconds;
-    double drain(double amount, DateTime from, DateTime to) => math.max(
-          0.0,
-          amount - to.difference(from).inMicroseconds * goalPerMicrosecond,
-        );
-
-    var balance = 0.0;
-    var previousTime = cutoff;
-    for (final feed in recent) {
-      balance = drain(balance, previousTime, feed.time) + feed.amount;
-      previousTime = feed.time;
-    }
-    final adjustedIntake = drain(balance, previousTime, now);
-    final estimated = adjustedIntake.round();
-    final remaining = goal - estimated;
-    final progress = adjustedIntake / goal;
-    final percent = (progress * 100).round();
-    final hoursLabel =
-        hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
-    final durationLabel = '$hoursLabel ${hours == 1 ? 'hour' : 'hours'}';
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
@@ -402,157 +375,6 @@ class _DashboardState extends State<Dashboard> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
                     child: LayoutBuilder(builder: (context, constraints) {
-                      const estimateRowPadding =
-                          EdgeInsets.symmetric(horizontal: 20, vertical: 14);
-                      final estimateCaption =
-                          TextStyle(fontSize: 14, color: palette.muted);
-                      final intake = _Panel(
-                        color: palette.mint,
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Semantics(
-                                          header: true,
-                                          child: const Text(
-                                              'Estimated milk remaining',
-                                              style: _section),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Icon(CupertinoIcons.chevron_right,
-                                          size: 16, color: palette.muted),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      const gap = 16.0;
-                                      final detailsWidth =
-                                          MediaQuery.textScalerOf(context)
-                                              .scale(120);
-                                      final stacked = constraints.maxWidth <
-                                          _IntakeLevel.size +
-                                              gap +
-                                              detailsWidth;
-                                      return Flex(
-                                        direction: stacked
-                                            ? Axis.vertical
-                                            : Axis.horizontal,
-                                        spacing: gap,
-                                        children: [
-                                          _IntakeLevel(
-                                            progress: progress.clamp(0.0, 1.0),
-                                            palette: palette,
-                                          ),
-                                          Flexible(
-                                            flex: stacked ? 0 : 1,
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                Text(
-                                                  '$estimated ml',
-                                                  style: _section.copyWith(
-                                                    fontSize: 40,
-                                                    letterSpacing: -1,
-                                                    color: palette.accent,
-                                                  ),
-                                                ),
-                                                Text(
-                                                  '$percent% of a usual feed',
-                                                  style: _strong.copyWith(
-                                                    fontSize: 16,
-                                                  ),
-                                                ),
-                                                if (lastFeed != null) ...[
-                                                  const SizedBox(height: 8),
-                                                  Text(
-                                                    'Last feed ${_elapsedLabel(now.difference(lastFeed))} ago',
-                                                    style: estimateCaption
-                                                        .copyWith(fontSize: 13),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ColoredBox(
-                              color: palette.surface,
-                              child: Padding(
-                                padding: estimateRowPadding,
-                                child: MergeSemantics(
-                                  child: OverflowBar(
-                                    alignment: MainAxisAlignment.spaceBetween,
-                                    overflowAlignment: OverflowBarAlignment.end,
-                                    spacing: 12,
-                                    overflowSpacing: 4,
-                                    children: [
-                                      const Text('Usual feed amount',
-                                          style: _strong),
-                                      Text(
-                                        '$goal ml',
-                                        style: _section.copyWith(
-                                          fontSize: 20,
-                                          color: palette.accent,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (remaining > 0)
-                              ColoredBox(
-                                color: palette.gold,
-                                child: Padding(
-                                  padding: estimateRowPadding,
-                                  child: Text(
-                                    '$remaining ml to reach the usual feed amount',
-                                    style: _strong,
-                                  ),
-                                ),
-                              ),
-                            Container(
-                              padding: estimateRowPadding,
-                              decoration: BoxDecoration(
-                                color: palette.blue,
-                                borderRadius: const BorderRadius.vertical(
-                                  bottom: Radius.circular(24),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '$total ml logged in the last $durationLabel',
-                                    style: _strong,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'The estimate decreases over time based on your usual feed settings. Babies’ needs vary.',
-                                    style: estimateCaption,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
                       final historyCutoff =
                           now.subtract(const Duration(hours: 24));
                       final recentFeeds = feeds.where((feed) =>
@@ -599,7 +421,7 @@ class _DashboardState extends State<Dashboard> {
                               onPressed: settings,
                               child: DefaultTextStyle(
                                 style: DefaultTextStyle.of(context).style,
-                                child: intake,
+                                child: _intakeCard(now, lastFeed, palette),
                               ),
                             ),
                           ),
@@ -642,6 +464,201 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
+  Widget _intakeCard(DateTime now, DateTime? lastFeed, _Palette palette) {
+    final goal = this.goal;
+    final hours = this.hours;
+    final estimateCaption = TextStyle(fontSize: 14, color: palette.muted);
+    final lastFeedCaption = lastFeed == null
+        ? null
+        : Text(
+            'Last feed ${_elapsedLabel(now.difference(lastFeed))} ago',
+            style: estimateCaption.copyWith(fontSize: 13),
+          );
+    final heading = Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: const Text('Estimated milk remaining', style: _section),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Icon(CupertinoIcons.chevron_right, size: 16, color: palette.muted),
+      ],
+    );
+    if (goal == null || hours == null) {
+      return _Panel(
+        color: palette.mint,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            heading,
+            const SizedBox(height: 8),
+            const Text(
+                'Set your usual feed amount and expected duration to see an estimate.'),
+            if (lastFeedCaption != null) ...[
+              const SizedBox(height: 8),
+              lastFeedCaption,
+            ],
+          ],
+        ),
+      );
+    }
+
+    final window = Duration(seconds: (hours * 3600).round());
+    final cutoff = now.subtract(window);
+    final recent = feeds
+        .where((feed) => feed.time.isAfter(cutoff) && !feed.time.isAfter(now))
+        .toList();
+    final total = recent.fold(0, (sum, feed) => sum + feed.amount);
+    recent.sort((a, b) => a.time.compareTo(b.time));
+    final goalPerMicrosecond = goal / window.inMicroseconds;
+    double drain(double amount, DateTime from, DateTime to) => math.max(
+          0.0,
+          amount - to.difference(from).inMicroseconds * goalPerMicrosecond,
+        );
+
+    var balance = 0.0;
+    var previousTime = cutoff;
+    for (final feed in recent) {
+      balance = drain(balance, previousTime, feed.time) + feed.amount;
+      previousTime = feed.time;
+    }
+    final adjustedIntake = drain(balance, previousTime, now);
+    final estimated = adjustedIntake.round();
+    final remaining = goal - estimated;
+    final progress = adjustedIntake / goal;
+    final percent = (progress * 100).round();
+    final hoursLabel =
+        hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
+    final durationLabel = '$hoursLabel ${hours == 1 ? 'hour' : 'hours'}';
+
+    const estimateRowPadding =
+        EdgeInsets.symmetric(horizontal: 20, vertical: 14);
+    return _Panel(
+      color: palette.mint,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                heading,
+                const SizedBox(height: 8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const gap = 16.0;
+                    final detailsWidth =
+                        MediaQuery.textScalerOf(context).scale(120);
+                    final stacked = constraints.maxWidth <
+                        _IntakeLevel.size + gap + detailsWidth;
+                    return Flex(
+                      direction: stacked ? Axis.vertical : Axis.horizontal,
+                      spacing: gap,
+                      children: [
+                        _IntakeLevel(
+                          progress: progress.clamp(0.0, 1.0),
+                          palette: palette,
+                        ),
+                        Flexible(
+                          flex: stacked ? 0 : 1,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                '$estimated ml',
+                                style: _section.copyWith(
+                                  fontSize: 40,
+                                  letterSpacing: -1,
+                                  color: palette.accent,
+                                ),
+                              ),
+                              Text(
+                                '$percent% of a usual feed',
+                                style: _strong.copyWith(
+                                  fontSize: 16,
+                                ),
+                              ),
+                              if (lastFeedCaption != null) ...[
+                                const SizedBox(height: 8),
+                                lastFeedCaption,
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          ColoredBox(
+            color: palette.surface,
+            child: Padding(
+              padding: estimateRowPadding,
+              child: MergeSemantics(
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  spacing: 12,
+                  overflowSpacing: 4,
+                  children: [
+                    const Text('Usual feed amount', style: _strong),
+                    Text(
+                      '$goal ml',
+                      style: _section.copyWith(
+                        fontSize: 20,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (remaining > 0)
+            ColoredBox(
+              color: palette.gold,
+              child: Padding(
+                padding: estimateRowPadding,
+                child: Text(
+                  '$remaining ml to reach the usual feed amount',
+                  style: _strong,
+                ),
+              ),
+            ),
+          Container(
+            padding: estimateRowPadding,
+            decoration: BoxDecoration(
+              color: palette.blue,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(24),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$total ml logged in the last $durationLabel',
+                  style: _strong,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'The estimate decreases over time based on your usual feed settings. Babies’ needs vary.',
+                  style: estimateCaption,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _feedRow(Feed feed, DateTime now, _Palette palette,
       {required bool showBottleAge}) {
     final reusedBottle = feed.reusedBottle;
@@ -652,11 +669,14 @@ class _DashboardState extends State<Dashboard> {
       if (await confirmDeleteFeed(feed)) await deleteFeed(feed);
     }
 
+    final goal = this.goal;
     final details = Row(
       children: [
         Flexible(
           child: _Panel(
-            color: palette.feedAmount(feed.amount / goal),
+            color: goal == null
+                ? palette.surface
+                : palette.feedAmount(feed.amount / goal),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Text(
               '${feed.amount} ml',
@@ -2045,7 +2065,7 @@ class _FeedEditor extends StatefulWidget {
     this.initial,
     this.latestTime,
   });
-  final int goal;
+  final int? goal;
   final List<Feed> previousFeeds;
   final Feed? initial;
   final DateTime? latestTime;
@@ -2055,8 +2075,9 @@ class _FeedEditor extends StatefulWidget {
 }
 
 class _FeedEditorState extends State<_FeedEditor> {
-  late int amount = widget.initial?.amount ?? widget.goal;
-  late final int maxAmount = math.max(widget.goal * 2, amount);
+  late int amount = widget.initial?.amount ?? widget.goal ?? minAmount;
+  late final int maxAmount =
+      math.max(widget.goal == null ? 180 : widget.goal! * 2, amount);
   static const int volumeStep = 10;
   static const int minAmount = 0;
   late DateTime time = widget.initial?.time ?? DateTime.now();
@@ -2427,16 +2448,19 @@ class _Preferences {
 }
 
 class _SettingsEditor extends StatefulWidget {
-  const _SettingsEditor({required this.initial});
-  final _Preferences initial;
+  const _SettingsEditor(
+      {required this.initialGoal, required this.initialHours});
+  final int? initialGoal;
+  final double? initialHours;
 
   @override
   State<_SettingsEditor> createState() => _SettingsEditorState();
 }
 
 class _SettingsEditorState extends State<_SettingsEditor> {
-  late final goal = TextEditingController(text: '${widget.initial.goal}');
-  late final hours = TextEditingController(text: '${widget.initial.hours}');
+  late final goal = TextEditingController(text: widget.initialGoal?.toString());
+  late final hours =
+      TextEditingController(text: widget.initialHours?.toString());
   bool invalid = false;
 
   @override
