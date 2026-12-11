@@ -401,15 +401,7 @@ class _DashboardState extends State<Dashboard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(children: [
-                              const Expanded(
-                                  child:
-                                      Text('Feed estimate', style: _section)),
-                              _Control(
-                                  icon: CupertinoIcons.slider_horizontal_3,
-                                  label: 'Settings',
-                                  onPressed: settings),
-                            ]),
+                            const Text('Feed estimate', style: _section),
                             const SizedBox(height: 8),
                             LayoutBuilder(builder: (context, constraints) {
                               final level = _IntakeLevel(
@@ -521,7 +513,17 @@ class _DashboardState extends State<Dashboard> {
                       final intakeCards = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          intake,
+                          Semantics(
+                            hint: 'Opens feed settings',
+                            child: CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: settings,
+                              child: DefaultTextStyle(
+                                style: DefaultTextStyle.of(context).style,
+                                child: intake,
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: 16),
                           _FeedingSummary(
                             onPressed: _showDailyStats,
