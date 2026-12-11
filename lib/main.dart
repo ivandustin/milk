@@ -172,8 +172,8 @@ class _DashboardState extends State<Dashboard> {
       }
     }
     final result = await Navigator.of(context).push<Feed>(
-      CupertinoPageRoute(
-        fullscreenDialog: true,
+      _FullPage.route(
+        context,
         builder: (_) => _FeedEditor(
           goal: goal,
           previousFeeds: otherFeeds
@@ -201,8 +201,8 @@ class _DashboardState extends State<Dashboard> {
 
   Future<void> settings() async {
     final result = await Navigator.of(context).push<_Preferences>(
-      CupertinoPageRoute(
-        fullscreenDialog: true,
+      _FullPage.route(
+        context,
         builder: (_) => _SettingsEditor(initial: _Preferences(goal, hours)),
       ),
     );
@@ -308,15 +308,11 @@ class _DashboardState extends State<Dashboard> {
           (total: previous.total + feed.amount, count: previous.count + 1);
     }
     final days = stats.keys.toList()..sort((a, b) => b.compareTo(a));
-    final page = _DailyFeedingStats(days: days, stats: stats);
-    Navigator.of(context).push(
-      MediaQuery.disableAnimationsOf(context)
-          ? PageRouteBuilder<void>(
-              transitionDuration: Duration.zero,
-              reverseTransitionDuration: Duration.zero,
-              pageBuilder: (_, __, ___) => page,
-            )
-          : CupertinoPageRoute<void>(builder: (_) => page),
+    Navigator.of(context).push<void>(
+      _FullPage.route(
+        context,
+        builder: (_) => _DailyFeedingStats(days: days, stats: stats),
+      ),
     );
   }
 
@@ -735,7 +731,7 @@ String _elapsedLabel(Duration elapsed) {
 }
 
 class _PickerSheetRoute<T> extends RawDialogRoute<T> {
-  final _sheetKey = GlobalKey<_SwipeDownState>();
+  final _sheetKey = GlobalKey<_SwipeToDismissState>();
 
   _PickerSheetRoute({
     required BuildContext context,
@@ -774,11 +770,13 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
           if (isCurrent) _sheetKey.currentState?._startDrag();
         },
         onVerticalDragUpdate: (details) {
-          if (isCurrent) _sheetKey.currentState?._updateDrag(details);
+          if (isCurrent) _sheetKey.currentState?._updateDrag(details.delta.dy);
         },
         onVerticalDragCancel: () => _sheetKey.currentState?._reset(),
         onVerticalDragEnd: (details) {
-          if (isCurrent) _sheetKey.currentState?._endDrag(details);
+          if (isCurrent) {
+            _sheetKey.currentState?._finishDrag(details.primaryVelocity ?? 0);
+          }
         },
         child: super.buildModalBarrier(),
       );
@@ -1344,12 +1342,7 @@ class _FeedingSummary extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: const Row(
-                    children: [
-                      Expanded(child: Text('Feeding summary', style: _section)),
-                      Icon(CupertinoIcons.chevron_forward, size: 18),
-                    ],
-                  ),
+                  child: const Text('Feeding summary', style: _section),
                 ),
                 const SizedBox(height: 14),
                 MergeSemantics(
@@ -1598,7 +1591,7 @@ class _PickerSheet extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         width: math.min(MediaQuery.sizeOf(context).width, 480),
         height: height,
-        child: _SwipeDown(
+        child: _SwipeToDismiss(
           key: (ModalRoute.of(context) as _PickerSheetRoute?)?._sheetKey,
           allowUpwardPull: true,
           decoration: BoxDecoration(
@@ -1642,25 +1635,25 @@ class _PickerSheet extends StatelessWidget {
       );
 }
 
-class _SwipeDown extends StatefulWidget {
-  const _SwipeDown({
+class _SwipeToDismiss extends StatefulWidget {
+  const _SwipeToDismiss({
     super.key,
     required this.child,
     this.allowUpwardPull = false,
-    this.dismissFromScroll = false,
+    this.fullPage = false,
     this.decoration,
   });
 
   final Widget child;
   final bool allowUpwardPull;
-  final bool dismissFromScroll;
+  final bool fullPage;
   final BoxDecoration? decoration;
 
   @override
-  State<_SwipeDown> createState() => _SwipeDownState();
+  State<_SwipeToDismiss> createState() => _SwipeToDismissState();
 }
 
-class _SwipeDownState extends State<_SwipeDown>
+class _SwipeToDismissState extends State<_SwipeToDismiss>
     with SingleTickerProviderStateMixin {
   static const double _upwardPullLimit = 32;
   static final _reboundSpring = SpringDescription.withDampingRatio(
@@ -1668,9 +1661,12 @@ class _SwipeDownState extends State<_SwipeDown>
     stiffness: 420,
     ratio: .34,
   );
-  late final _position = AnimationController.unbounded(vsync: this);
+  late final _position = AnimationController.unbounded(vsync: this)
+    ..addListener(_updatePageOcclusion);
   double _dragOffset = 0;
-  double _pull = 0;
+  Axis _axis = Axis.vertical;
+  bool _scrollPull = false;
+  bool _dismissing = false;
 
   double get _offset {
     if (_dragOffset >= 0) return _dragOffset;
@@ -1683,7 +1679,17 @@ class _SwipeDownState extends State<_SwipeDown>
     super.dispose();
   }
 
+  void _updatePageOcclusion() {
+    if (!widget.fullPage) return;
+    final route = ModalRoute.of(context);
+    if (route != null && route.animation?.isCompleted == true) {
+      // Reveal the previous page in the space uncovered by the drag.
+      route.overlayEntries.first.opaque = route.opaque && _position.value == 0;
+    }
+  }
+
   void _reset([double velocity = 0]) {
+    if (_dismissing) return;
     if (MediaQuery.disableAnimationsOf(context) || _position.value == 0) {
       _position.value = 0;
     } else if (_position.value < 0) {
@@ -1703,8 +1709,11 @@ class _SwipeDownState extends State<_SwipeDown>
     }
   }
 
-  void _startDrag() {
+  void _startDrag([Axis axis = Axis.vertical]) {
+    if (_dismissing) return;
     _position.stop();
+    if (_axis != axis) _position.value = 0;
+    _axis = axis;
     final offset = _position.value;
     final upwardOffset = math.max(offset, -_upwardPullLimit + 1);
     _dragOffset = offset >= 0
@@ -1712,40 +1721,73 @@ class _SwipeDownState extends State<_SwipeDown>
         : _upwardPullLimit * upwardOffset / (_upwardPullLimit + upwardOffset);
   }
 
-  void _updateDrag(DragUpdateDetails details) {
-    final nextOffset = _dragOffset + details.delta.dy;
+  void _updateDrag(double delta) {
+    if (_dismissing) return;
+    final nextOffset = _dragOffset + delta;
     _dragOffset = widget.allowUpwardPull ? nextOffset : math.max(0, nextOffset);
     _position.value = _offset;
   }
 
-  void _endDrag(DragEndDetails details) {
-    if (_isDismissSwipe(_offset, details.primaryVelocity)) {
+  Future<void> _finishDrag([double velocity = 0]) async {
+    if (_dismissing) return;
+    if (!_isDismissSwipe(_position.value, velocity) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      _reset(velocity);
+      return;
+    }
+    if (widget.fullPage) {
+      _dismissing = true;
+      final size = context.size!;
+      final destination = _axis == Axis.horizontal ? size.width : size.height;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _position.value = destination;
+      } else {
+        await _position.animateTo(
+          destination,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+        if (!mounted) return;
+      }
+    }
+    if (ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pop(context);
     } else {
-      _reset(details.primaryVelocity ?? 0);
+      _dismissing = false;
+      _reset();
     }
   }
 
+  void _cancelScrollPull() {
+    if (!_scrollPull) return;
+    _scrollPull = false;
+    _reset();
+  }
+
+  void _releaseScrollPull() {
+    if (!_scrollPull) return;
+    _scrollPull = false;
+    _finishDrag();
+  }
+
   bool _onScroll(ScrollNotification notification) {
-    if (!widget.dismissFromScroll ||
-        notification.metrics.axis != Axis.vertical ||
-        notification.depth != 0) {
+    if (notification.metrics.axis != Axis.vertical ||
+        notification.depth != 0 ||
+        _dismissing) {
       return false;
     }
-    if (notification is ScrollStartNotification) {
-      _pull = 0;
-    } else if (notification is ScrollUpdateNotification &&
+    if (notification is ScrollUpdateNotification &&
         notification.dragDetails != null) {
-      _pull = math.max(0,
+      final pull = math.max(0.0,
           notification.metrics.minScrollExtent - notification.metrics.pixels);
-    } else if (notification is OverscrollNotification &&
-        notification.dragDetails != null &&
-        notification.overscroll < 0) {
-      _pull -= notification.overscroll;
-    }
-    if (_pull >= 64 && ModalRoute.of(context)?.isCurrent == true) {
-      _pull = 0;
-      Navigator.pop(context);
+      if (pull > 0 && !_scrollPull) {
+        _startDrag();
+        _scrollPull = true;
+      }
+      if (_scrollPull) _position.value = pull;
+    } else if (notification is ScrollEndNotification ||
+        notification is ScrollUpdateNotification) {
+      _releaseScrollPull();
     }
     return false;
   }
@@ -1754,62 +1796,88 @@ class _SwipeDownState extends State<_SwipeDown>
   Widget build(BuildContext context) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragStart: (_) => _startDrag(),
-        onVerticalDragUpdate: _updateDrag,
+        onVerticalDragUpdate: (details) => _updateDrag(details.delta.dy),
         onVerticalDragCancel: _reset,
-        onVerticalDragEnd: _endDrag,
+        onVerticalDragEnd: (details) =>
+            _finishDrag(details.primaryVelocity ?? 0),
+        onHorizontalDragStart:
+            widget.fullPage ? (_) => _startDrag(Axis.horizontal) : null,
+        onHorizontalDragUpdate:
+            widget.fullPage ? (details) => _updateDrag(details.delta.dx) : null,
+        onHorizontalDragCancel: widget.fullPage ? _reset : null,
+        onHorizontalDragEnd: widget.fullPage
+            ? (details) => _finishDrag(details.primaryVelocity ?? 0)
+            : null,
         child: AnimatedBuilder(
           animation: _position,
           builder: (context, child) {
             final offset = _position.value;
             return Transform.translate(
-              offset: Offset(0, offset),
-              child: Stack(
-                fit: StackFit.passthrough,
-                clipBehavior: Clip.none,
-                children: [
-                  if (widget.decoration case final BoxDecoration decoration)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      bottom: math.min(0, offset),
-                      child: DecoratedBox(decoration: decoration),
+              offset: _axis == Axis.horizontal
+                  ? Offset(offset, 0)
+                  : Offset(0, offset),
+              child: widget.fullPage
+                  ? child!
+                  : Stack(
+                      fit: StackFit.passthrough,
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (widget.decoration
+                            case final BoxDecoration decoration)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            bottom: math.min(0, offset),
+                            child: DecoratedBox(decoration: decoration),
+                          ),
+                        child!,
+                      ],
                     ),
-                  child!,
-                ],
-              ),
             );
           },
-          child: ClipRRect(
-            borderRadius: widget.decoration?.borderRadius
-                    ?.resolve(Directionality.of(context)) ??
-                BorderRadius.zero,
-            clipBehavior:
-                widget.decoration == null ? Clip.none : Clip.antiAlias,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  key: const ValueKey('sheet-drag-handle'),
-                  width: double.infinity,
-                  height: 24,
-                  child: Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: _Palette(context).muted.withValues(alpha: .4),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+          child: widget.fullPage
+              ? Listener(
+                  onPointerUp: (_) => _releaseScrollPull(),
+                  onPointerCancel: (_) => _cancelScrollPull(),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScroll,
+                    child: widget.child,
+                  ),
+                )
+              : ClipRRect(
+                  borderRadius: widget.decoration?.borderRadius
+                          ?.resolve(Directionality.of(context)) ??
+                      BorderRadius.zero,
+                  clipBehavior:
+                      widget.decoration == null ? Clip.none : Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _DragHandle(),
+                      Flexible(child: widget.child),
+                    ],
                   ),
                 ),
-                Flexible(
-                    child: NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll,
-                  child: widget.child,
-                )),
-              ],
+        ),
+      );
+}
+
+class _DragHandle extends StatelessWidget {
+  const _DragHandle();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        key: const ValueKey('sheet-drag-handle'),
+        width: double.infinity,
+        height: 24,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: _Palette(context).muted.withValues(alpha: .4),
+              borderRadius: BorderRadius.circular(2),
             ),
           ),
         ),
@@ -1827,44 +1895,60 @@ class _FullPage extends StatelessWidget {
   final VoidCallback? save;
   final bool bottomAction;
 
+  static PageRoute<T> route<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+  }) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return PageRouteBuilder<T>(
+        fullscreenDialog: true,
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (context, _, __) => builder(context),
+      );
+    }
+    return CupertinoPageRoute<T>(fullscreenDialog: true, builder: builder);
+  }
+
   @override
-  Widget build(BuildContext context) => CupertinoPageScaffold(
-        child: SafeArea(
-          minimum: EdgeInsets.only(bottom: _bottomGestureInset(context)),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: _SwipeDown(
-                  dismissFromScroll: true,
-                  child: Column(children: [
+  Widget build(BuildContext context) => _SwipeToDismiss(
+        fullPage: true,
+        child: CupertinoPageScaffold(
+          child: SafeArea(
+            minimum: EdgeInsets.only(bottom: _bottomGestureInset(context)),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        _pageInset(context), 12, _pageInset(context), 12),
+                    child: Row(children: [
+                      _Control(
+                          icon: CupertinoIcons.xmark,
+                          label: save == null ? 'Close' : 'Cancel',
+                          onPressed: () => Navigator.pop(context)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(title, style: _section)),
+                      if (!bottomAction && save != null)
+                        _PrimaryAction(label: 'Save', onPressed: save!),
+                    ]),
+                  ),
+                  Expanded(child: child),
+                  if (bottomAction && save != null)
                     Padding(
                       padding: EdgeInsets.fromLTRB(
-                          _pageInset(context), 12, _pageInset(context), 12),
-                      child: Row(children: [
-                        _Control(
-                            icon: CupertinoIcons.xmark,
-                            label: save == null ? 'Close' : 'Cancel',
-                            onPressed: () => Navigator.pop(context)),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(title, style: _section)),
-                        if (!bottomAction && save != null)
-                          _PrimaryAction(label: 'Save', onPressed: save!),
-                      ]),
-                    ),
-                    Expanded(child: child),
-                    if (bottomAction && save != null)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                            _pageInset(context), 12, _pageInset(context), 20),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: _PrimaryAction(
-                              label: 'Save',
-                              icon: CupertinoIcons.check_mark,
-                              onPressed: save!),
-                        ),
+                          _pageInset(context), 12, _pageInset(context), 20),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: _PrimaryAction(
+                            label: 'Save',
+                            icon: CupertinoIcons.check_mark,
+                            onPressed: save!),
                       ),
-                  ])),
+                    ),
+                ]),
+              ),
             ),
           ),
         ),

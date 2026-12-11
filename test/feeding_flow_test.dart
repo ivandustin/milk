@@ -85,13 +85,18 @@ void main() {
     await tester.pumpAndSettle();
     final clock = find.byIcon(CupertinoIcons.clock);
     await tester.scrollUntilVisible(clock, 80);
+    await Scrollable.ensureVisible(tester.element(clock), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(clock.hitTestable(), findsOneWidget);
     await tester.tap(clock);
     await tester.pumpAndSettle();
     expect(find.byType(CupertinoDatePicker).hitTestable(), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Reuse bottle'), 60);
-    expect(find.text('Reuse bottle').hitTestable(), findsOneWidget);
+    final reuse = find.text('Reuse bottle');
+    await tester.scrollUntilVisible(reuse, 60);
+    await tester.pumpAndSettle();
+    expect(reuse.hitTestable(), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -430,8 +435,9 @@ void main() {
             .dy));
     expect(tester.takeException(), isNull);
 
-    await tester.ensureVisible(heading);
-    await tester.tap(heading);
+    expect(find.byIcon(CupertinoIcons.chevron_forward), findsNothing);
+    await tester.ensureVisible(average);
+    await tester.tap(average);
     await tester.pumpAndSettle();
 
     expect(find.text('Daily feeding stats'), findsOneWidget);
@@ -614,6 +620,104 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save'), findsNothing);
       expect(find.text('Feeding history'), findsOneWidget);
+    }
+  });
+
+  testWidgets('only rightward swipes close full-screen pages horizontally',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const Melk());
+    await tester.pumpAndSettle();
+
+    for (final (entry, content) in [
+      (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
+      (
+        find.byIcon(CupertinoIcons.slider_horizontal_3),
+        find.text('Usual feed')
+      ),
+      (find.text('Feeding summary'), find.text('No feeds logged yet')),
+    ]) {
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      await tester.drag(content, const Offset(-160, 0));
+      await tester.pumpAndSettle();
+      expect(content, findsOneWidget);
+      await tester.drag(content, const Offset(160, 0));
+      await tester.pumpAndSettle();
+      expect(content, findsNothing);
+      expect(entry, findsOneWidget);
+    }
+  });
+
+  testWidgets('all secondary full-screen pages enter from below',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const Melk());
+    await tester.pumpAndSettle();
+
+    final close = find.byIcon(CupertinoIcons.xmark);
+    for (final entry in [
+      find.bySemanticsLabel('Log a feed'),
+      find.byIcon(CupertinoIcons.slider_horizontal_3),
+      find.text('Feeding summary'),
+    ]) {
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      final start = tester.getCenter(close);
+      await tester.pump(const Duration(milliseconds: 120));
+      final during = tester.getCenter(close);
+      await tester.pumpAndSettle();
+      final end = tester.getCenter(close);
+      expect(start.dx, end.dx);
+      expect(during.dx, end.dx);
+      expect(start.dy, greaterThan(during.dy));
+      expect(during.dy, greaterThan(end.dy));
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('full-screen pages follow swipe drags and return when canceled',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const Melk());
+    await tester.pumpAndSettle();
+
+    final entry = find.bySemanticsLabel('Log a feed');
+    final close = find.byIcon(CupertinoIcons.xmark);
+    final body = find.text('Milk volume');
+    for (final direction in [const Offset(0, 1), const Offset(1, 0)]) {
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      final origin = tester.getCenter(close);
+
+      final canceled = await tester.startGesture(tester.getCenter(body));
+      await canceled.moveBy(direction * 30);
+      await canceled.moveBy(direction * 40);
+      await tester.pump();
+      final dragged = tester.getCenter(close) - origin;
+      expect(dragged.dx, direction.dx == 0 ? 0 : greaterThan(0));
+      expect(dragged.dy, direction.dy == 0 ? 0 : greaterThan(0));
+      await canceled.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(close), origin);
+
+      final dismissed = await tester.startGesture(tester.getCenter(body));
+      await dismissed.moveBy(direction * 30);
+      await dismissed.moveBy(direction * 130);
+      await tester.pump();
+      final beforeRelease = tester.getCenter(close);
+      await dismissed.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final afterRelease = tester.getCenter(close) - beforeRelease;
+      expect(afterRelease.dx, direction.dx == 0 ? 0 : greaterThan(0));
+      expect(afterRelease.dy, direction.dy == 0 ? 0 : greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(close, findsNothing);
     }
   });
 }

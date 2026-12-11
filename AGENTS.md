@@ -8,8 +8,10 @@
 
 ## Design and interaction
 
-- For secondary full-screen pages, use the themed background and a centered, responsive content column with a shared maximum width. Place a fixed header inside the safe area with an accessible X dismiss button on the left and a bold, left-aligned title beside it.
+- For secondary full-screen pages, use the themed background and a centered, responsive content column with a shared maximum width. Place a fixed header inside the safe area with an accessible X dismiss button on the left and a bold, left-aligned title beside it. Reserve visible drag handles for bottom cards.
+- Open every full-screen page from another page with a shared bottom-to-top transition. Show the destination immediately when reduced motion is enabled.
 - Scroll the content beneath the header with responsive horizontal padding and space above the bottom gesture area. Use rounded cards with soft pastel fills, consistent internal padding, and readable text in both themes.
+- Let users dismiss secondary full-screen pages by swiping down or swiping from left to right. Move the page with the drag in the swipe direction, continue in that direction on dismissal, and return the page to its starting position if the gesture is canceled or falls short. Keep the X button available and avoid intercepting normal scrolling or system gestures.
 - Use a simple, modern design with a soft pastel palette and readable contrast in system light and dark themes.
 - Use clear labels, accessible controls, and dedicated visuals for inputs such as feed volume and time.
 - Keep drag and scroll interactions responsive. Honor reduced-motion preferences and leave room for system gestures.
