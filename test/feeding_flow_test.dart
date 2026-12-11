@@ -480,7 +480,7 @@ void main() {
     expect(find.text('83%'), findsOneWidget);
     expect(find.text('75 ml estimated remaining'), findsOneWidget);
     expect(find.text('15 ml'), findsOneWidget);
-    expect(find.text('Below one feed'), findsOneWidget);
+    expect(find.text('Short of a usual feed'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 

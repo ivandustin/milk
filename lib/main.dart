@@ -423,10 +423,10 @@ class _DashboardState extends State<Dashboard> {
                                   ),
                                   Text(
                                     remaining < 0
-                                        ? 'Above one feed'
+                                        ? 'More than a usual feed'
                                         : remaining == 0
-                                            ? 'Matches one feed'
-                                            : 'Below one feed',
+                                            ? 'Matches a usual feed'
+                                            : 'Short of a usual feed',
                                     style: _strong,
                                   ),
                                   const SizedBox(height: 12),
