@@ -546,7 +546,6 @@ class _DashboardState extends State<Dashboard> {
     }
 
     final details = Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
           child: _Panel(
@@ -564,7 +563,7 @@ class _DashboardState extends State<Dashboard> {
           ),
         ),
         const SizedBox(width: 12),
-        Flexible(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -581,15 +580,20 @@ class _DashboardState extends State<Dashboard> {
                         size: 14, color: palette.accent),
                 ],
               ),
-              const SizedBox(height: 3),
-              Text(date(feed.time),
-                  style: TextStyle(color: palette.muted, fontSize: 13)),
-              const SizedBox(height: 3),
-              Text('$feedingElapsed ago',
-                  semanticsLabel: feedingElapsed == '<1 min'
-                      ? 'Fed less than one minute ago'
-                      : 'Fed $feedingElapsed ago',
-                  style: TextStyle(color: palette.muted, fontSize: 13)),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 3,
+                children: [
+                  Text(date(feed.time),
+                      style: TextStyle(color: palette.muted, fontSize: 13)),
+                  Text('$feedingElapsed ago',
+                      semanticsLabel: feedingElapsed == '<1 min'
+                          ? 'Fed less than one minute ago'
+                          : 'Fed $feedingElapsed ago',
+                      style: TextStyle(color: palette.muted, fontSize: 13)),
+                ],
+              ),
             ],
           ),
         ),
@@ -642,18 +646,24 @@ class _DashboardState extends State<Dashboard> {
             color: palette.surface,
             padding: const EdgeInsets.all(14),
             child: SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  details,
-                  if (showBottleAge) bottleAge,
-                ],
-              ),
-            ),
+                width: double.infinity,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (!showBottleAge) return details;
+                    return Row(
+                      children: [
+                        Expanded(child: details),
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * .36,
+                          ),
+                          child: bottleAge,
+                        ),
+                      ],
+                    );
+                  },
+                )),
           ),
         ),
       ),
