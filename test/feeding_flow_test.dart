@@ -130,9 +130,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Total logged\n0 millilitres'), findsOneWidget);
-    expect(find.bySemanticsLabel('Feeds logged\n0'), findsOneWidget);
-    expect(find.bySemanticsLabel('Last feed\nNone yet'), findsOneWidget);
+    expect(find.bySemanticsLabel('Today\n0 feeds\n0 millilitres logged'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel('Yesterday\n0 feeds\n0 millilitres logged'),
+        findsOneWidget);
+    expect(find.text('Last feed'), findsNothing);
     expect(find.text('No feeds in the previous 7 days'), findsOneWidget);
     final logFeed = find.bySemanticsLabel('Log a feed');
     await tester.ensureVisible(logFeed);
@@ -353,8 +355,10 @@ void main() {
     ]);
   });
 
-  testWidgets('summarizes today and averages logged days in the previous week',
+  testWidgets('summarizes today, yesterday, and the previous week',
       (tester) async {
+    await tester.binding.setSurfaceSize(const Size(450, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -377,41 +381,53 @@ void main() {
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
-    final heading = find.text('Today summary');
+    final heading = find.text('Feeding summary');
     expect(heading, findsOneWidget);
     expect(tester.getTopLeft(heading).dy,
         greaterThan(tester.getBottomLeft(find.text('Feed estimate')).dy));
-    expect(find.bySemanticsLabel('Total logged\n105 millilitres'), findsOneWidget);
+    final today = find.text('105 ml');
+    final yesterdayTotal = find.text('115 ml');
+    expect(find.bySemanticsLabel('Yesterday\n2 feeds\n115 millilitres logged'),
+        findsOneWidget);
+    expect(tester.getTopLeft(yesterdayTotal).dy,
+        greaterThan(tester.getBottomLeft(today).dy));
     final hour = (now.hour + 11) % 12 + 1;
     final minute = now.minute.toString().padLeft(2, '0');
     final period = now.hour < 12 ? 'AM' : 'PM';
-    final feedCount = find.text('Feeds logged');
     final lastFeed = find.text('Last feed');
-    expect(find.bySemanticsLabel('Feeds logged\n2'), findsOneWidget);
-    expect(find.bySemanticsLabel('Last feed\n$hour:$minute $period'),
-        findsOneWidget);
-    expect(tester.getTopLeft(feedCount).dy, tester.getTopLeft(lastFeed).dy);
+    expect(
+      find.bySemanticsLabel(
+        'Today\n2 feeds\nLast feed\n$hour:$minute $period\n105 millilitres logged',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.getTopRight(today).dx,
+        closeTo(tester.getTopRight(yesterdayTotal).dx, 0.01));
     final average = find.text('7-day average');
     final averageValue = find.text('108 ml/day');
     expect(tester.getTopLeft(average).dy,
         greaterThan(tester.getBottomLeft(lastFeed).dy));
     expect(
         find.bySemanticsLabel(
-            '7-day average\n2 of 7 days logged\n108 millilitres per day'),
+            '7-day average\nBased on 2 of the previous 7 days\n108 millilitres per day'),
         findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(320, 640));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
     tester.platformDispatcher.textScaleFactorTestValue = 1.8;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpAndSettle();
 
-    expect(tester.getTopLeft(lastFeed).dy,
-        greaterThan(tester.getBottomLeft(feedCount).dy));
-    expect(tester.getTopLeft(averageValue).dy,
-        greaterThan(tester.getBottomLeft(find.text('2 of 7 days logged')).dy));
+    expect(tester.getTopLeft(today).dy,
+        greaterThan(tester.getBottomLeft(lastFeed).dy));
+    expect(tester.getTopLeft(yesterdayTotal).dy,
+        greaterThan(tester.getBottomLeft(today).dy));
+    expect(
+        tester.getTopLeft(averageValue).dy,
+        greaterThan(tester
+            .getBottomLeft(find.text('Based on 2 of the previous 7 days'))
+            .dy));
     expect(tester.takeException(), isNull);
   });
 
