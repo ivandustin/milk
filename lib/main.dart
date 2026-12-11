@@ -485,11 +485,10 @@ class _DashboardState extends State<Dashboard> {
                               feed,
                               now,
                               palette,
-                              showBottleAge: identical(feed, latestFresh) ||
-                                  (feed.reusedBottle &&
-                                      latestFresh != null &&
-                                      feed.bottleTime
-                                          .isAtSameMomentAs(latestFresh.time)),
+                              showBottleAge: feed.reusedBottle &&
+                                  latestFresh != null &&
+                                  feed.bottleTime
+                                      .isAtSameMomentAs(latestFresh.time),
                             ),
                             const SizedBox(height: 12),
                           ],
@@ -652,13 +651,7 @@ class _DashboardState extends State<Dashboard> {
     );
     final bottleIndicator = reusedBottle
         ? (showBottleAge ? bottleAge : null)
-        : (showBottleAge
-            ? CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: () => _showBottleAge(feed),
-                child: firstUse,
-              )
-            : firstUse);
+        : firstUse;
 
     final panel = _Panel(
       color: palette.surface,

@@ -262,7 +262,7 @@ void main() {
     expect(find.text('Bottle age'), findsNothing);
   });
 
-  testWidgets('a new bottle shows First use and opens bottle age',
+  testWidgets('First use behaves like the rest of the feeding row',
       (tester) async {
     final now = DateTime.now();
     final oldUse = now.subtract(const Duration(hours: 24)).toIso8601String();
@@ -301,7 +301,8 @@ void main() {
     await tester.ensureVisible(freshIndicator);
     await tester.tap(freshIndicator);
     await tester.pumpAndSettle();
-    expect(find.text('Bottle age'), findsOneWidget);
+    expect(find.text('Edit feed'), findsOneWidget);
+    expect(find.text('Bottle age'), findsNothing);
   });
 
   testWidgets('editing first use updates the bottle age of later feeds',
