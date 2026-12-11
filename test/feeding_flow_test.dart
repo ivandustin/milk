@@ -4,7 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride, kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:little_sips/main.dart';
+import 'package:melk/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -16,7 +16,7 @@ void main() {
     tester.view.physicalSize = const Size(375, 500);
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final position =
@@ -44,7 +44,7 @@ void main() {
           },
       ]),
     });
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final scrollView = find.byType(SingleChildScrollView);
@@ -76,7 +76,7 @@ void main() {
         const FakeViewPadding(left: 24, right: 24, bottom: 21);
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final logFeed = find.bySemanticsLabel('Log a feed');
@@ -128,7 +128,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(375, 667));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Total logged\n0 millilitres'), findsOneWidget);
     expect(find.bySemanticsLabel('Feeds logged\n0'), findsOneWidget);
@@ -165,7 +165,7 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     SharedPreferences.setMockInitialValues({'goal': 10});
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final logFeed = find.bySemanticsLabel('Log a feed');
@@ -204,7 +204,7 @@ void main() {
       'feeds': '[{"time":"$firstFeed","amount":45}]',
     });
 
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(find.text('No feeds logged in the last 24 hours'), findsOneWidget);
     expect(find.text('45 ml'), findsNothing);
@@ -226,7 +226,7 @@ void main() {
     expect(feeds.first['time'], isNot(firstFeed));
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(
         find.textContaining('Elapsed since first recorded use:'), findsNothing);
@@ -276,7 +276,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final timer = find.byIcon(CupertinoIcons.timer);
@@ -318,7 +318,7 @@ void main() {
       'feeds': '[{"time":"$laterFeed","amount":45,"bottleTime":"$firstUse"},'
           '{"time":"$firstUse","amount":90}]',
     });
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final entry = find.widgetWithText(CupertinoButton, '90 ml');
@@ -374,7 +374,7 @@ void main() {
       ]),
     });
 
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     final heading = find.text('Today summary');
@@ -424,7 +424,7 @@ void main() {
       'feeds': jsonEncode([Feed(time, 120).toJson()]),
     });
 
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pump();
     await tester.pump(const Duration(seconds: 12));
     expect(tester.binding.hasScheduledFrame, isTrue);
@@ -455,7 +455,7 @@ void main() {
         'feeds': jsonEncode([Feed(time, logged).toJson()]),
       });
 
-      await tester.pumpWidget(const LittleSips());
+      await tester.pumpWidget(const Melk());
       await tester.pumpAndSettle();
 
       expect(find.text('$estimated%'), findsOneWidget);
@@ -470,7 +470,7 @@ void main() {
       'changes how long a usual feed is expected to last with the settings wheel',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(CupertinoIcons.slider_horizontal_3));
     await tester.pumpAndSettle();
@@ -495,7 +495,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'feeds': '[{"time":"${time.toIso8601String()}","amount":90}]',
     });
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     final row = find.widgetWithText(CupertinoButton, '90 ml');
     await tester.ensureVisible(row);
@@ -561,7 +561,7 @@ void main() {
   });
   testWidgets('swipes down to close editors without saving', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const LittleSips());
+    await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
     for (final (entry, content) in [

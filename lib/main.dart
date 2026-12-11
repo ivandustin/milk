@@ -14,14 +14,14 @@ const _pageScrollPhysics = BouncingScrollPhysics(
   parent: AlwaysScrollableScrollPhysics(),
 );
 
-void main() => runApp(const LittleSips());
+void main() => runApp(const Melk());
 
-class LittleSips extends StatelessWidget {
-  const LittleSips({super.key});
+class Melk extends StatelessWidget {
+  const Melk({super.key});
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
-      title: 'Little Sips',
+      title: 'Melk',
       debugShowCheckedModeBanner: false,
       theme: const CupertinoThemeData(
         textTheme: CupertinoTextThemeData(
@@ -965,7 +965,7 @@ class _LoadingScreenState extends State<_LoadingScreen>
     return Center(
       child: Semantics(
         liveRegion: true,
-        label: 'Little Sips, loading',
+        label: 'Melk, loading',
         excludeSemantics: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -980,7 +980,7 @@ class _LoadingScreenState extends State<_LoadingScreen>
               child: SvgPicture.asset('web/art/pip.svg', width: 80, height: 80),
             ),
             const SizedBox(height: 16),
-            const Text('Little Sips', style: _section),
+            const Text('Melk', style: _section),
           ],
         ),
       ),
