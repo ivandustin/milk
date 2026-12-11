@@ -214,7 +214,7 @@ class _DashboardState extends State<Dashboard> {
     await _save();
   }
 
-  Future<void> _showBottleAge(Feed feed) async {
+  Future<void> _showBottleInfo(Feed feed) async {
     final route = _PickerSheetRoute<void>(
       context: context,
       builder: (context) => _PickerSheet(
@@ -228,11 +228,14 @@ class _DashboardState extends State<Dashboard> {
               Semantics(
                 namesRoute: true,
                 header: true,
-                child: const Text('Bottle age', style: _section),
+                child: Text(feed.reusedBottle ? 'Bottle age' : 'First use',
+                    style: _section),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'The timer shows elapsed time since the bottle’s first recorded use.',
+              Text(
+                feed.reusedBottle
+                    ? 'The timer shows elapsed time since the bottle’s first recorded use.'
+                    : 'This is the first recorded feeding with this bottle. If you reuse it, the timer counts from this feeding.',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
@@ -241,11 +244,13 @@ class _DashboardState extends State<Dashboard> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _Palette(context).muted),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'The timer does not indicate when milk expires or whether it is safe to use.',
-                textAlign: TextAlign.center,
-              ),
+              if (feed.reusedBottle) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'The timer does not indicate when milk expires or whether it is safe to use.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
           ),
         ),
@@ -694,7 +699,7 @@ class _DashboardState extends State<Dashboard> {
     );
     final bottleAge = CupertinoButton(
       padding: EdgeInsets.zero,
-      onPressed: () => _showBottleAge(feed),
+      onPressed: () => _showBottleInfo(feed),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: reusedBottle ? palette.gold : palette.mint,
@@ -725,30 +730,34 @@ class _DashboardState extends State<Dashboard> {
       ),
     );
 
-    final firstUse = DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.blue,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(CupertinoIcons.sparkles, size: 14, color: palette.accent),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'First use',
-                semanticsLabel: 'First recorded use of this bottle',
-                style: TextStyle(
-                  color: palette.muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+    final firstUse = CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: () => _showBottleInfo(feed),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.blue,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.sparkles, size: 14, color: palette.accent),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'First use',
+                  semanticsLabel: 'First recorded use of this bottle',
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
