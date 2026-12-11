@@ -153,7 +153,8 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('feeds'),
         contains('amount'));
   });
-  testWidgets('saves zero volume and reuses the prepared bottle', (tester) async {
+  testWidgets('saves zero volume and reuses the prepared bottle',
+      (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -349,12 +350,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
 
-    expect(find.text('67%'), findsOneWidget);
-    expect(find.text('60 ml estimated intake'), findsOneWidget);
-    expect(find.text('30 ml'), findsOneWidget);
+    expect(find.text('83%'), findsOneWidget);
+    expect(find.text('75 ml estimated intake'), findsOneWidget);
+    expect(find.text('15 ml'), findsOneWidget);
     expect(find.text('Remaining to goal'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
+
+  for (final (logged, estimated) in [(100, 50), (50, 0)]) {
+    testWidgets('estimates $estimated ml from $logged ml logged one hour ago',
+        (tester) async {
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      final time = DateTime.now().subtract(const Duration(hours: 1));
+      SharedPreferences.setMockInitialValues({
+        'goal': 100,
+        'hours': 2.0,
+        'feeds': jsonEncode([Feed(time, logged).toJson()]),
+      });
+
+      await tester.pumpWidget(const LittleSips());
+      await tester.pumpAndSettle();
+
+      expect(find.text('$estimated%'), findsOneWidget);
+      expect(find.text('$estimated ml estimated intake'), findsOneWidget);
+      expect(find.text('${100 - estimated} ml'), findsOneWidget);
+      expect(
+          find.text('$logged ml logged in the last 2 hours'), findsOneWidget);
+    });
+  }
 
   testWidgets('changes the goal period with the settings wheel',
       (tester) async {

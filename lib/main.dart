@@ -305,14 +305,23 @@ class _DashboardState extends State<Dashboard> {
         .where((feed) => feed.time.isAfter(cutoff) && !feed.time.isAfter(now))
         .toList();
     final total = recent.fold(0, (sum, feed) => sum + feed.amount);
-    final weightedIntake = recent.fold(0.0, (sum, feed) {
-      final elapsed = now.difference(feed.time);
-      final fractionLeft = 1 - elapsed.inMicroseconds / window.inMicroseconds;
-      return sum + feed.amount * fractionLeft;
-    });
-    final estimated = weightedIntake.round();
+    recent.sort((a, b) => a.time.compareTo(b.time));
+    final goalPerMicrosecond = goal / window.inMicroseconds;
+    double drain(double amount, DateTime from, DateTime to) => math.max(
+          0.0,
+          amount - to.difference(from).inMicroseconds * goalPerMicrosecond,
+        );
+
+    var balance = 0.0;
+    var previousTime = cutoff;
+    for (final feed in recent) {
+      balance = drain(balance, previousTime, feed.time) + feed.amount;
+      previousTime = feed.time;
+    }
+    final adjustedIntake = drain(balance, previousTime, now);
+    final estimated = adjustedIntake.round();
     final remaining = goal - estimated;
-    final progress = weightedIntake / goal;
+    final progress = adjustedIntake / goal;
     final percent = (progress * 100).round();
     final hoursLabel =
         hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
@@ -414,7 +423,7 @@ class _DashboardState extends State<Dashboard> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '$goal ml tracking goal. The estimate adjusts for time. Babies’ needs vary.',
+                              '$goal ml tracking goal. The estimate decreases at the goal rate over time. Babies’ needs vary.',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: palette.muted,
