@@ -540,6 +540,7 @@ class _DashboardState extends State<Dashboard> {
     final reusedBottle = feed.reusedBottle;
     final elapsed = now.difference(feed.bottleTime);
     final elapsedLabel = _elapsedLabel(elapsed);
+    final feedingElapsed = _elapsedLabel(now.difference(feed.time));
     Future<void> requestDelete() async {
       if (await confirmDeleteFeed(feed)) await deleteFeed(feed);
     }
@@ -567,12 +568,27 @@ class _DashboardState extends State<Dashboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(clock(feed.time),
-                  style: _strong.copyWith(
-                      fontSize: 16,
-                      color: CupertinoColors.label.resolveFrom(context))),
+              Wrap(
+                spacing: 5,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(clock(feed.time),
+                      style: _strong.copyWith(
+                          fontSize: 16,
+                          color: CupertinoColors.label.resolveFrom(context))),
+                  if (!reusedBottle)
+                    Icon(CupertinoIcons.sparkles,
+                        size: 14, color: palette.accent),
+                ],
+              ),
               const SizedBox(height: 3),
               Text(date(feed.time),
+                  style: TextStyle(color: palette.muted, fontSize: 13)),
+              const SizedBox(height: 3),
+              Text('$feedingElapsed ago',
+                  semanticsLabel: feedingElapsed == '<1 min'
+                      ? 'Fed less than one minute ago'
+                      : 'Fed $feedingElapsed ago',
                   style: TextStyle(color: palette.muted, fontSize: 13)),
             ],
           ),
@@ -616,7 +632,7 @@ class _DashboardState extends State<Dashboard> {
       key: ObjectKey(feed),
       onDelete: requestDelete,
       child: Semantics(
-        label: reusedBottle ? 'Reused bottle' : null,
+        label: reusedBottle ? 'Reused bottle' : 'Fresh bottle',
         hint: 'Edit feeding',
         child: CupertinoButton(
           padding: EdgeInsets.zero,

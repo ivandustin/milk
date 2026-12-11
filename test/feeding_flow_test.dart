@@ -281,6 +281,23 @@ void main() {
 
     final timer = find.byIcon(CupertinoIcons.timer);
     expect(timer, findsOneWidget);
+    expect(find.text('<1 min ago'), findsOneWidget);
+    final freshIndicator = find.byIcon(CupertinoIcons.sparkles);
+    expect(freshIndicator, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(CupertinoButton, '60 ml'),
+        matching: freshIndicator,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.widgetWithText(CupertinoButton, '45 ml'),
+        matching: find.text('5 min ago'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.widgetWithText(CupertinoButton, '60 ml'),
