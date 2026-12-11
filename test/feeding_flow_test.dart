@@ -262,7 +262,7 @@ void main() {
     expect(find.text('Bottle age'), findsNothing);
   });
 
-  testWidgets('a new bottle moves the history timer to its fresh feed',
+  testWidgets('a new bottle shows First use and opens bottle age',
       (tester) async {
     final now = DateTime.now();
     final oldUse = now.subtract(const Duration(hours: 24)).toIso8601String();
@@ -280,9 +280,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final timer = find.byIcon(CupertinoIcons.timer);
-    expect(timer, findsOneWidget);
+    expect(timer, findsNothing);
     expect(find.text('<1 min ago'), findsOneWidget);
-    final freshIndicator = find.byIcon(CupertinoIcons.sparkles);
+    final freshIndicator = find.text('First use');
     expect(freshIndicator, findsOneWidget);
     expect(
       find.descendant(
@@ -298,13 +298,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: find.widgetWithText(CupertinoButton, '60 ml'),
-        matching: timer,
-      ),
-      findsOneWidget,
-    );
+    await tester.ensureVisible(freshIndicator);
+    await tester.tap(freshIndicator);
+    await tester.pumpAndSettle();
+    expect(find.text('Bottle age'), findsOneWidget);
   });
 
   testWidgets('editing first use updates the bottle age of later feeds',

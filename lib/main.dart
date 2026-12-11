@@ -567,19 +567,10 @@ class _DashboardState extends State<Dashboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 5,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(clock(feed.time),
-                      style: _strong.copyWith(
-                          fontSize: 16,
-                          color: CupertinoColors.label.resolveFrom(context))),
-                  if (!reusedBottle)
-                    Icon(CupertinoIcons.sparkles,
-                        size: 14, color: palette.accent),
-                ],
-              ),
+              Text(clock(feed.time),
+                  style: _strong.copyWith(
+                      fontSize: 16,
+                      color: CupertinoColors.label.resolveFrom(context))),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
@@ -632,39 +623,79 @@ class _DashboardState extends State<Dashboard> {
       ),
     );
 
+    final firstUse = DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.blue,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(CupertinoIcons.sparkles, size: 14, color: palette.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                'First use',
+                semanticsLabel: 'First recorded use of this bottle',
+                style: TextStyle(
+                  color: palette.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final bottleIndicator = reusedBottle
+        ? (showBottleAge ? bottleAge : null)
+        : (showBottleAge
+            ? CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: () => _showBottleAge(feed),
+                child: firstUse,
+              )
+            : firstUse);
+
+    final panel = _Panel(
+      color: palette.surface,
+      padding: const EdgeInsets.all(14),
+      child: SizedBox(
+        width: double.infinity,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (bottleIndicator == null) return details;
+            return Row(
+              children: [
+                Expanded(child: details),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * .36,
+                  ),
+                  child: bottleIndicator,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
     return _SwipeToDelete(
       key: ObjectKey(feed),
       onDelete: requestDelete,
       child: Semantics(
-        label: reusedBottle ? 'Reused bottle' : 'Fresh bottle',
+        label: reusedBottle ? 'Reused bottle' : null,
         hint: 'Edit feeding',
         child: CupertinoButton(
           padding: EdgeInsets.zero,
           borderRadius: BorderRadius.circular(24),
           onPressed: () => _editFeed(feed),
-          child: _Panel(
-            color: palette.surface,
-            padding: const EdgeInsets.all(14),
-            child: SizedBox(
-                width: double.infinity,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (!showBottleAge) return details;
-                    return Row(
-                      children: [
-                        Expanded(child: details),
-                        const SizedBox(width: 8),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: constraints.maxWidth * .36,
-                          ),
-                          child: bottleAge,
-                        ),
-                      ],
-                    );
-                  },
-                )),
-          ),
+          child: panel,
         ),
       ),
     );
