@@ -136,12 +136,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Today\n0 feeds\n0 millilitres logged'),
-        findsOneWidget);
-    expect(find.bySemanticsLabel('Yesterday\n0 feeds\n0 millilitres logged'),
-        findsOneWidget);
-    expect(find.text('Last feed'), findsNothing);
+    await tester.tap(find.text('Daily stats'));
+    await tester.pumpAndSettle();
     expect(find.text('No feeds in the previous 7 days'), findsOneWidget);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pumpAndSettle();
     final logFeed = find.bySemanticsLabel('Log a feed');
     await tester.ensureVisible(logFeed);
     await tester.tap(logFeed);
@@ -393,6 +392,8 @@ void main() {
       'feeds': jsonEncode([
         Feed(now.add(const Duration(minutes: 1)), 100).toJson(),
         Feed(midnight, 60).toJson(),
+        Feed(midnight, 0).toJson(),
+        Feed(weekStart.add(const Duration(hours: 36)), 0).toJson(),
         Feed(now, 45, bottleTime: yesterday).toJson(),
         Feed(yesterday, 80).toJson(),
         Feed(yesterday.subtract(const Duration(hours: 1)), 35).toJson(),
@@ -404,21 +405,12 @@ void main() {
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
 
-    final heading = find.text('Feeding summary');
+    final heading = find.text('Daily stats');
     expect(heading, findsOneWidget);
     expect(
         tester.getTopLeft(heading).dy,
         greaterThan(
             tester.getBottomLeft(find.text('Estimated milk remaining')).dy));
-    final today = find.text('105 ml');
-    final yesterdayTotal = find.text('115 ml');
-    expect(find.bySemanticsLabel('Yesterday\n2 feeds\n115 millilitres logged'),
-        findsOneWidget);
-    expect(tester.getTopLeft(yesterdayTotal).dy,
-        greaterThan(tester.getBottomLeft(today).dy));
-    final hour = (now.hour + 11) % 12 + 1;
-    final minute = now.minute.toString().padLeft(2, '0');
-    final period = now.hour < 12 ? 'AM' : 'PM';
     final estimateCard = find.ancestor(
       of: find.text('Estimated milk remaining'),
       matching: find.byType(CupertinoButton),
@@ -430,28 +422,28 @@ void main() {
       ),
       findsOneWidget,
     );
-    final lastFeed = find.descendant(
-      of: find.ancestor(
-        of: heading,
-        matching: find.byType(CupertinoButton),
-      ),
-      matching: find.text('Last feed'),
-    );
-    expect(
-      find.bySemanticsLabel(
-        'Today\n2 feeds\nLast feed\n$hour:$minute $period\n105 millilitres logged',
-      ),
-      findsOneWidget,
-    );
-    expect(tester.getTopRight(today).dx,
-        closeTo(tester.getTopRight(yesterdayTotal).dx, 0.01));
+    expect(find.text('105 ml'), findsNothing);
+    expect(find.text('115 ml'), findsNothing);
+    expect(find.text('7-day average'), findsNothing);
+    await tester.tap(heading);
+    await tester.pumpAndSettle();
+
+    expect(heading, findsOneWidget);
+    final today = find.text('105 ml');
+    final yesterdayTotal = find.text('115 ml');
     final average = find.text('7-day average');
     final averageValue = find.text('108 ml/day');
-    expect(tester.getTopLeft(average).dy,
-        greaterThan(tester.getBottomLeft(lastFeed).dy));
+    expect(tester.getTopLeft(today).dy,
+        greaterThan(tester.getBottomLeft(average).dy));
+    expect(tester.getTopLeft(yesterdayTotal).dy,
+        greaterThan(tester.getBottomLeft(today).dy));
+    expect(find.text('Last feed'), findsNothing);
+    expect(find.text('0 ml'), findsNothing);
+    expect(find.bySemanticsLabel('Today\n2 feeds\n105 millilitres logged'),
+        findsOneWidget);
     expect(
         find.bySemanticsLabel(
-            '7-day average\nBased on 2 of the previous 7 days\n108 millilitres per day'),
+            '7-day average\n108 millilitres per day\nBased on 2 of the previous 7 days'),
         findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(320, 640));
@@ -462,32 +454,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getTopLeft(today).dy,
-        greaterThan(tester.getBottomLeft(lastFeed).dy));
-    expect(tester.getTopLeft(yesterdayTotal).dy,
-        greaterThan(tester.getBottomLeft(today).dy));
-    expect(
-        tester.getTopLeft(averageValue).dy,
-        greaterThan(tester
-            .getBottomLeft(find.text('Based on 2 of the previous 7 days'))
-            .dy));
+        greaterThan(tester.getBottomLeft(average).dy));
+    expect(tester.getTopLeft(find.text('Based on 2 of the previous 7 days')).dy,
+        greaterThan(tester.getBottomLeft(averageValue).dy));
     expect(tester.takeException(), isNull);
 
-    expect(find.byIcon(CupertinoIcons.chevron_forward), findsNothing);
-    await tester.ensureVisible(average);
-    await tester.tap(average);
+    final olderDay =
+        find.bySemanticsLabel(RegExp(r'\n1 feed\n500 millilitres logged$'));
+    await tester.scrollUntilVisible(olderDay, 100);
     await tester.pumpAndSettle();
-
-    expect(find.text('Daily feeding stats'), findsOneWidget);
-    expect(find.text('105 ml'), findsOneWidget);
-    expect(find.text('115 ml'), findsOneWidget);
-    expect(find.text('2 feeds'), findsNWidgets(2));
-    expect(tester.getTopLeft(find.text('105 ml')).dy,
-        lessThan(tester.getTopLeft(find.text('115 ml')).dy));
-    await tester.scrollUntilVisible(find.text('500 ml'), 100);
-    await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(find.text('500 ml')).dy, lessThan(640));
-    expect(find.bySemanticsLabel(RegExp(r'1 feed\n500 millilitres logged')),
-        findsOneWidget);
+    expect(tester.getBottomLeft(olderDay).dy, lessThan(640));
+    expect(olderDay, findsOneWidget);
+    expect(find.text('500 ml'), findsOneWidget);
     final close = find.byIcon(CupertinoIcons.xmark);
     expect(tester.widget<Icon>(close).semanticLabel, 'Close');
     await tester.tap(close);
@@ -697,7 +675,7 @@ void main() {
     for (final (entry, content) in [
       (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
       (find.text('Estimated milk remaining'), find.text('Usual feed')),
-      (find.text('Feeding summary'), find.text('No feeds logged yet')),
+      (find.text('Daily stats'), find.text('No feeds logged yet')),
     ]) {
       await tester.ensureVisible(entry);
       await tester.tap(entry);
@@ -722,7 +700,7 @@ void main() {
     for (final entry in [
       find.bySemanticsLabel('Log a feed'),
       find.text('Estimated milk remaining'),
-      find.text('Feeding summary'),
+      find.text('Daily stats'),
     ]) {
       await tester.ensureVisible(entry);
       await tester.tap(entry);

@@ -128,8 +128,6 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  String clock(DateTime t) =>
-      '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
   String date(DateTime t) {
     final now = DateTime.now();
     final day = DateTime(t.year, t.month, t.day);
@@ -303,20 +301,37 @@ class _DashboardState extends State<Dashboard> {
 
   void _showDailyStats() {
     final now = DateTime.now();
-    final stats = <DateTime, ({int total, int count})>{};
+    final totals = <DateTime, ({int volume, int count})>{};
     for (final feed in feeds) {
-      if (feed.time.isAfter(now)) continue;
+      if (feed.amount == 0 || feed.time.isAfter(now)) continue;
       final localTime = feed.time.toLocal();
       final day = DateTime(localTime.year, localTime.month, localTime.day);
-      final previous = stats[day] ?? (total: 0, count: 0);
-      stats[day] =
-          (total: previous.total + feed.amount, count: previous.count + 1);
+      final previous = totals[day] ?? (volume: 0, count: 0);
+      totals[day] =
+          (volume: previous.volume + feed.amount, count: previous.count + 1);
     }
-    final days = stats.keys.toList()..sort((a, b) => b.compareTo(a));
+    final today = DateTime(now.year, now.month, now.day);
+    final weekStart = DateTime(now.year, now.month, now.day - 7);
+    final days = totals.keys.toList()..sort((a, b) => b.compareTo(a));
+    final previousWeek = totals.entries.where(
+      (entry) => entry.key.isBefore(today) && !entry.key.isBefore(weekStart),
+    );
+    final daysWithFeeds = previousWeek.length;
+    final previousTotal =
+        previousWeek.fold(0, (sum, entry) => sum + entry.value.volume);
+    final summary = _SevenDayAverage(
+      dailyAverage:
+          daysWithFeeds == 0 ? null : (previousTotal / daysWithFeeds).round(),
+      daysWithFeeds: daysWithFeeds,
+    );
     Navigator.of(context).push<void>(
       _FullPage.route(
         context,
-        builder: (_) => _DailyFeedingStats(days: days, stats: stats),
+        builder: (_) => _DailyFeedingStats(
+          days: days,
+          totals: totals,
+          summary: summary,
+        ),
       ),
     );
   }
@@ -324,40 +339,13 @@ class _DashboardState extends State<Dashboard> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final startOfToday = DateTime(now.year, now.month, now.day);
-    final startOfYesterday = DateTime(now.year, now.month, now.day - 1);
-    final startOfAverageWindow = DateTime(now.year, now.month, now.day - 7);
-    var todayTotal = 0;
-    var todayCount = 0;
     DateTime? lastFeed;
-    var yesterdayTotal = 0;
-    var yesterdayCount = 0;
-    var previousDaysTotal = 0;
-    final loggedDays = <DateTime>{};
     for (final feed in feeds) {
-      if (feed.time.isAfter(now)) continue;
-      if (lastFeed == null || feed.time.isAfter(lastFeed)) {
+      if (!feed.time.isAfter(now) &&
+          (lastFeed == null || feed.time.isAfter(lastFeed))) {
         lastFeed = feed.time;
       }
-      if (feed.time.isBefore(startOfAverageWindow)) continue;
-      if (feed.time.isBefore(startOfToday)) {
-        if (!feed.time.isBefore(startOfYesterday)) {
-          yesterdayTotal += feed.amount;
-          yesterdayCount++;
-        }
-        final time = feed.time.toLocal();
-        loggedDays.add(DateTime(time.year, time.month, time.day));
-        previousDaysTotal += feed.amount;
-        continue;
-      }
-      todayTotal += feed.amount;
-      todayCount++;
     }
-    final lastFeedToday =
-        lastFeed != null && !lastFeed.isBefore(startOfToday) ? lastFeed : null;
-    final dailyAverage = loggedDays.isEmpty
-        ? null
-        : (previousDaysTotal / loggedDays.length).round();
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
@@ -427,18 +415,26 @@ class _DashboardState extends State<Dashboard> {
                                 ),
                               ),
                             ),
-                            _FeedingSummary(
-                              onPressed: _showDailyStats,
-                              palette: palette,
-                              total: todayTotal,
-                              count: todayCount,
-                              lastFeed: lastFeedToday == null
-                                  ? null
-                                  : clock(lastFeedToday.toLocal()),
-                              yesterdayTotal: yesterdayTotal,
-                              yesterdayCount: yesterdayCount,
-                              dailyAverage: dailyAverage,
-                              daysWithFeeds: loggedDays.length,
+                            ColoredBox(
+                              color: palette.peach,
+                              child: CupertinoButton(
+                                padding: const EdgeInsets.all(20),
+                                onPressed: _showDailyStats,
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: DefaultTextStyle(
+                                        style:
+                                            DefaultTextStyle.of(context).style,
+                                        child: const Text('Daily stats',
+                                            style: _section),
+                                      ),
+                                    ),
+                                    Icon(CupertinoIcons.chevron_right,
+                                        size: 16, color: palette.muted),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -787,6 +783,9 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 }
+
+String clock(DateTime t) =>
+    '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
 
 String _elapsedLabel(Duration elapsed) {
   if (elapsed.inMinutes < 1) return '<1 min';
@@ -1286,258 +1285,126 @@ class _Panel extends StatelessWidget {
 }
 
 class _DailyFeedingStats extends StatelessWidget {
-  const _DailyFeedingStats({required this.days, required this.stats});
+  const _DailyFeedingStats({
+    required this.days,
+    required this.totals,
+    required this.summary,
+  });
+
+  final _SevenDayAverage summary;
 
   final List<DateTime> days;
-  final Map<DateTime, ({int total, int count})> stats;
+  final Map<DateTime, ({int volume, int count})> totals;
 
   @override
   Widget build(BuildContext context) {
     final palette = _Palette(context);
     final localizations = CupertinoLocalizations.of(context);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
     final inset = _pageInset(context);
     final padding = EdgeInsets.fromLTRB(inset, 20, inset, 32);
     return _FullPage(
-      title: 'Daily feeding stats',
-      child: days.isEmpty
-          ? ListView(
-              physics: _pageScrollPhysics,
-              padding: padding,
-              children: [
-                _Panel(
-                  color: palette.blue,
-                  child: const Text('No feeds logged yet',
-                      textAlign: TextAlign.center),
-                ),
-              ],
-            )
-          : ListView.separated(
-              physics: _pageScrollPhysics,
-              padding: padding,
-              itemCount: days.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final day = days[index];
-                final (:total, :count) = stats[day]!;
-                return _Panel(
-                  color: palette.peach,
-                  child: MergeSemantics(
-                    child: OverflowBar(
-                      alignment: MainAxisAlignment.spaceBetween,
-                      spacing: 12,
-                      overflowSpacing: 8,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${localizations.datePickerMediumDate(day)}, ${day.year}',
-                              style: _strong,
-                            ),
-                            Text(
-                              count == 1 ? '1 feed' : '$count feeds',
-                              style: TextStyle(color: palette.muted),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          '$total ml',
-                          semanticsLabel: '$total millilitres logged',
-                          style: _section.copyWith(color: palette.accent),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-    );
-  }
-}
-
-class _FeedingSummary extends StatelessWidget {
-  const _FeedingSummary({
-    required this.onPressed,
-    required this.palette,
-    required this.total,
-    required this.count,
-    required this.lastFeed,
-    required this.yesterdayTotal,
-    required this.yesterdayCount,
-    required this.dailyAverage,
-    required this.daysWithFeeds,
-  });
-
-  final VoidCallback onPressed;
-  final _Palette palette;
-  final int total;
-  final int count;
-  final String? lastFeed;
-  final int yesterdayTotal;
-  final int yesterdayCount;
-  final int? dailyAverage;
-  final int daysWithFeeds;
-
-  @override
-  Widget build(BuildContext context) {
-    final caption = TextStyle(fontSize: 14, color: palette.muted);
-    final supportingValue = _section.copyWith(
-      fontSize: 20,
-      color: palette.accent,
-    );
-    final card = ColoredBox(
-      color: palette.peach,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: const Text('Feeding summary', style: _section),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Icon(CupertinoIcons.chevron_right,
-                        size: 16, color: palette.muted),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                MergeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        runSpacing: 4,
-                        children: [
-                          const Text('Today', style: _strong),
-                          Text(
-                            count == 1 ? '1 feed' : '$count feeds',
-                            style: caption,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      OverflowBar(
-                        alignment: MainAxisAlignment.spaceBetween,
-                        overflowAlignment: OverflowBarAlignment.end,
-                        spacing: 12,
-                        overflowSpacing: 4,
-                        children: [
-                          if (lastFeed case final time?)
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Last feed',
-                                    style: caption.copyWith(fontSize: 12)),
-                                Text(time,
-                                    style: _strong.copyWith(fontSize: 14)),
-                              ],
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          Text(
-                            '$total ml',
-                            textAlign: TextAlign.end,
-                            semanticsLabel: '$total millilitres logged',
-                            style: _section.copyWith(
-                              fontSize: 36,
-                              letterSpacing: -0.8,
-                              color: palette.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ColoredBox(
-            color: palette.surface,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: MergeSemantics(
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  spacing: 12,
-                  overflowSpacing: 4,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Yesterday', style: _strong),
-                        Text(
-                          yesterdayCount == 1
-                              ? '1 feed'
-                              : '$yesterdayCount feeds',
-                          style: caption,
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '$yesterdayTotal ml',
-                      semanticsLabel: '$yesterdayTotal millilitres logged',
-                      style: supportingValue,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Container(
+      title: 'Daily stats',
+      child: ListView.separated(
+        physics: _pageScrollPhysics,
+        padding: padding,
+        itemCount: 1 + (days.isEmpty ? 1 : days.length),
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          if (index == 0) return summary;
+          if (days.isEmpty) {
+            return _Panel(
+              color: palette.blue,
+              child: const Text('No feeds logged yet',
+                  textAlign: TextAlign.center),
+            );
+          }
+          final day = days[index - 1];
+          final (:volume, :count) = totals[day]!;
+          final countLabel = count == 1 ? '1 feed' : '$count feeds';
+          final date = localizations.datePickerMediumDate(day);
+          final label = day == today
+              ? 'Today'
+              : day == yesterday
+                  ? 'Yesterday'
+                  : day.year == today.year
+                      ? date
+                      : '$date, ${day.year}';
+          return _Panel(
+            color: palette.peach,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            color: palette.blue,
             child: MergeSemantics(
               child: OverflowBar(
                 alignment: MainAxisAlignment.spaceBetween,
-                overflowAlignment: OverflowBarAlignment.end,
                 spacing: 12,
                 overflowSpacing: 4,
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
                     children: [
-                      const Text('7-day average', style: _strong),
+                      Text(label, style: _strong),
                       Text(
-                        daysWithFeeds == 0
-                            ? 'No feeds in the previous 7 days'
-                            : 'Based on $daysWithFeeds of the previous 7 days',
-                        style: caption,
+                        countLabel,
+                        style: TextStyle(fontSize: 14, color: palette.muted),
                       ),
                     ],
                   ),
-                  if (dailyAverage case final average?)
-                    Text(
-                      '$average ml/day',
-                      semanticsLabel: '$average millilitres per day',
-                      style: supportingValue,
+                  Text(
+                    '$volume ml',
+                    semanticsLabel: '$volume millilitres logged',
+                    style: _section.copyWith(
+                      fontSize: 24,
+                      color: palette.accent,
                     ),
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(24),
-      onPressed: onPressed,
-      child: DefaultTextStyle(
-        style: DefaultTextStyle.of(context).style,
-        child: card,
+  }
+}
+
+class _SevenDayAverage extends StatelessWidget {
+  const _SevenDayAverage({
+    required this.dailyAverage,
+    required this.daysWithFeeds,
+  });
+
+  final int? dailyAverage;
+  final int daysWithFeeds;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _Palette(context);
+    return _Panel(
+      color: palette.blue,
+      padding: const EdgeInsets.all(20),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            const Text('7-day average', style: _strong),
+            if (dailyAverage case final average?)
+              Text(
+                '$average ml/day',
+                semanticsLabel: '$average millilitres per day',
+                style: _section.copyWith(fontSize: 32, color: palette.accent),
+              ),
+            Text(
+              daysWithFeeds == 0
+                  ? 'No feeds in the previous 7 days'
+                  : 'Based on $daysWithFeeds of the previous 7 days',
+              style: TextStyle(fontSize: 14, color: palette.muted),
+            ),
+          ],
+        ),
       ),
     );
   }
