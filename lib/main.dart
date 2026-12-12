@@ -303,24 +303,26 @@ class _DashboardState extends State<Dashboard> {
 
   void _showDailyStats() {
     final now = DateTime.now();
-    final totals = <DateTime, ({int volume, int count})>{};
+    final feedsByDay = <DateTime, List<Feed>>{};
     for (final feed in feeds) {
       if (feed.amount == 0 || feed.time.isAfter(now)) continue;
       final localTime = feed.time.toLocal();
       final day = DateTime(localTime.year, localTime.month, localTime.day);
-      final previous = totals[day] ?? (volume: 0, count: 0);
-      totals[day] =
-          (volume: previous.volume + feed.amount, count: previous.count + 1);
+      (feedsByDay[day] ??= []).add(feed);
+    }
+    for (final dayFeeds in feedsByDay.values) {
+      dayFeeds.sort((a, b) => b.time.compareTo(a.time));
     }
     final today = DateTime(now.year, now.month, now.day);
     final weekStart = DateTime(now.year, now.month, now.day - 7);
-    final days = totals.keys.toList()..sort((a, b) => b.compareTo(a));
-    final previousWeek = totals.entries.where(
+    final days = feedsByDay.keys.toList()..sort((a, b) => b.compareTo(a));
+    final previousWeek = feedsByDay.entries.where(
       (entry) => entry.key.isBefore(today) && !entry.key.isBefore(weekStart),
     );
     final daysWithFeeds = previousWeek.length;
-    final previousTotal =
-        previousWeek.fold(0, (sum, entry) => sum + entry.value.volume);
+    final previousTotal = previousWeek
+        .expand((entry) => entry.value)
+        .fold<int>(0, (sum, feed) => sum + feed.amount);
     final summary = _SevenDayAverage(
       dailyAverage:
           daysWithFeeds == 0 ? null : (previousTotal / daysWithFeeds).round(),
@@ -331,7 +333,7 @@ class _DashboardState extends State<Dashboard> {
         context,
         builder: (_) => _DailyFeedingStats(
           days: days,
-          totals: totals,
+          feedsByDay: feedsByDay,
           summary: summary,
         ),
       ),
@@ -1268,14 +1270,14 @@ class _Panel extends StatelessWidget {
 class _DailyFeedingStats extends StatelessWidget {
   const _DailyFeedingStats({
     required this.days,
-    required this.totals,
+    required this.feedsByDay,
     required this.summary,
   });
 
   final _SevenDayAverage summary;
 
   final List<DateTime> days;
-  final Map<DateTime, ({int volume, int count})> totals;
+  final Map<DateTime, List<Feed>> feedsByDay;
 
   @override
   Widget build(BuildContext context) {
@@ -1303,7 +1305,9 @@ class _DailyFeedingStats extends StatelessWidget {
             );
           }
           final day = days[index - 1];
-          final (:volume, :count) = totals[day]!;
+          final feeds = feedsByDay[day]!;
+          final count = feeds.length;
+          final volume = feeds.fold<int>(0, (sum, feed) => sum + feed.amount);
           final countLabel = count == 1 ? '1 feed' : '$count feeds';
           final date = localizations.datePickerMediumDate(day);
           final label = day == today
@@ -1313,36 +1317,100 @@ class _DailyFeedingStats extends StatelessWidget {
                   : day.year == today.year
                       ? date
                       : '$date, ${day.year}';
+          final title = day.year == today.year ? date : '$date, ${day.year}';
+          return _Panel(
+            color: palette.peach,
+            padding: EdgeInsets.zero,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              borderRadius: BorderRadius.circular(24),
+              onPressed: () => Navigator.of(context).push<void>(
+                _FullPage.route(
+                  context,
+                  builder: (_) => _DailyFeedItems(title: title, feeds: feeds),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DefaultTextStyle(
+                      style: DefaultTextStyle.of(context).style,
+                      child: OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
+                        spacing: 12,
+                        overflowSpacing: 4,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(label, style: _strong),
+                              Text(
+                                countLabel,
+                                style: TextStyle(
+                                    fontSize: 14, color: palette.muted),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            '$volume ml',
+                            semanticsLabel: '$volume millilitres logged',
+                            style: _section.copyWith(
+                              fontSize: 24,
+                              color: palette.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(CupertinoIcons.chevron_right,
+                      size: 16, color: palette.muted),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DailyFeedItems extends StatelessWidget {
+  const _DailyFeedItems({required this.title, required this.feeds});
+
+  final String title;
+  final List<Feed> feeds;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = _Palette(context);
+    final inset = _pageInset(context);
+    return _FullPage(
+      title: title,
+      child: ListView.separated(
+        physics: _pageScrollPhysics,
+        padding: EdgeInsets.fromLTRB(inset, 20, inset, 32),
+        itemCount: feeds.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final feed = feeds[index];
           return _Panel(
             color: palette.peach,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            child: MergeSemantics(
-              child: OverflowBar(
-                alignment: MainAxisAlignment.spaceBetween,
-                spacing: 12,
-                overflowSpacing: 4,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Text(label, style: _strong),
-                      Text(
-                        countLabel,
-                        style: TextStyle(fontSize: 14, color: palette.muted),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '$volume ml',
-                    semanticsLabel: '$volume millilitres logged',
-                    style: _section.copyWith(
-                      fontSize: 24,
-                      color: palette.accent,
-                    ),
-                  ),
-                ],
-              ),
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 12,
+              overflowSpacing: 4,
+              children: [
+                Text(clock(feed.time.toLocal()), style: _strong),
+                Text(
+                  '${feed.amount} ml',
+                  semanticsLabel: '${feed.amount} millilitres logged',
+                  style: _section.copyWith(fontSize: 24, color: palette.accent),
+                ),
+              ],
             ),
           );
         },

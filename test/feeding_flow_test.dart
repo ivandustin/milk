@@ -463,6 +463,18 @@ void main() {
             '7-day average\n108 millilitres per day\nBased on 2 of the previous 7 days'),
         findsOneWidget);
 
+    await tester.tap(today);
+    await tester.pumpAndSettle();
+    expect(find.text(clock(now)), findsWidgets);
+    expect(find.text('45 ml'), findsOneWidget);
+    expect(find.text('60 ml'), findsOneWidget);
+    expect(find.text('0 ml'), findsNothing);
+    expect(find.text('80 ml'), findsNothing);
+    expect(find.text('100 ml'), findsNothing);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pumpAndSettle();
+    expect(today, findsOneWidget);
+
     await tester.binding.setSurfaceSize(const Size(320, 640));
     tester.platformDispatcher.textScaleFactorTestValue = 1.8;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
