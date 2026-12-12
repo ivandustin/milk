@@ -148,7 +148,12 @@ void main() {
 
     final bottle = find.bySemanticsLabel('Bottle volume');
     expect(find.text('0 ml'), findsOneWidget);
-    await tester.dragFrom(tester.getCenter(bottle), const Offset(0, -100));
+    final drag = await tester.startGesture(tester.getCenter(bottle));
+    await drag.moveBy(const Offset(0, -25));
+    await tester.pump();
+    expect(find.text('20 ml'), findsOneWidget);
+    await drag.moveBy(const Offset(0, -75));
+    await drag.up();
     await tester.pumpAndSettle();
     expect(find.text('0 ml'), findsNothing);
 
@@ -192,6 +197,7 @@ void main() {
     await tester.pumpAndSettle();
     final reuse = find.byType(CupertinoSwitch);
     await tester.ensureVisible(reuse);
+    await tester.pumpAndSettle();
     await tester.tap(reuse);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
@@ -222,6 +228,7 @@ void main() {
       await tester.pumpAndSettle();
       final reuse = find.byType(CupertinoSwitch);
       await tester.ensureVisible(reuse);
+      await tester.pumpAndSettle();
       await tester.tap(reuse);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));

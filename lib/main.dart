@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsRole;
@@ -1884,6 +1885,8 @@ class _FeedEditorState extends State<_FeedEditor> {
   static const int minAmount = 0;
   late DateTime time = widget.initial?.time ?? DateTime.now();
   late DateTime? reusedBottleTime = _initialBottleTime;
+  int _volumeAtDragStart = 0;
+  double _volumeDragDistance = 0;
 
   DateTime? get _initialBottleTime {
     final initial = widget.initial;
@@ -1944,8 +1947,8 @@ class _FeedEditorState extends State<_FeedEditor> {
   void changeAmount(int next) =>
       setState(() => amount = next.clamp(minAmount, maxAmount));
 
-  Widget _bottle(BuildContext context, _Palette palette) {
-    const bottleHeight = 128.0;
+  Widget _bottle(_Palette palette) {
+    const bottleHeight = 184.0;
 
     void pickVolume(Offset position) {
       final fraction = (1 - position.dy / bottleHeight).clamp(0.0, 1.0);
@@ -1959,21 +1962,21 @@ class _FeedEditorState extends State<_FeedEditor> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 36,
-          height: 18,
+          width: 44,
+          height: 22,
           decoration: BoxDecoration(
               color: palette.peach,
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(22))),
         ),
         Container(
-          width: 76,
-          height: 12,
+          width: 98,
+          height: 14,
           decoration: BoxDecoration(
               color: palette.accent, borderRadius: BorderRadius.circular(8)),
         ),
         Container(
-          width: 100,
+          width: 136,
           height: bottleHeight,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -1981,10 +1984,7 @@ class _FeedEditorState extends State<_FeedEditor> {
           child: Stack(fit: StackFit.expand, children: [
             Align(
               alignment: Alignment.bottomCenter,
-              child: AnimatedFractionallySizedBox(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 140),
+              child: FractionallySizedBox(
                 alignment: Alignment.bottomCenter,
                 heightFactor: amount / maxAmount,
                 widthFactor: 1,
@@ -2010,7 +2010,7 @@ class _FeedEditorState extends State<_FeedEditor> {
               alignment:
                   Alignment(0, (1 - 2 * amount / maxAmount).clamp(-.92, .92)),
               child: Container(
-                width: 34,
+                width: 44,
                 height: 5,
                 decoration: BoxDecoration(
                     color: palette.accent,
@@ -2038,11 +2038,20 @@ class _FeedEditorState extends State<_FeedEditor> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
+                  dragStartBehavior: DragStartBehavior.down,
                   onTapUp: (details) => pickVolume(details.localPosition),
-                  onVerticalDragStart: (details) =>
-                      pickVolume(details.localPosition),
-                  onVerticalDragUpdate: (details) =>
-                      pickVolume(details.localPosition),
+                  onVerticalDragStart: (_) {
+                    _volumeAtDragStart = amount;
+                    _volumeDragDistance = 0;
+                  },
+                  onVerticalDragUpdate: (details) {
+                    _volumeDragDistance -= details.delta.dy;
+                    final change =
+                        _volumeDragDistance * maxAmount / bottleHeight;
+                    final steps = (change / volumeStep).round();
+                    final next = _volumeAtDragStart + steps * volumeStep;
+                    changeAmount(next);
+                  },
                 ),
               ),
             ),
@@ -2121,8 +2130,8 @@ class _FeedEditorState extends State<_FeedEditor> {
                       ),
                     ],
                   );
-                  final bottle = _bottle(context, palette);
-                  if (constraints.maxWidth < 240) {
+                  final bottle = _bottle(palette);
+                  if (constraints.maxWidth < 260) {
                     return Column(children: [
                       bottle,
                       const SizedBox(height: 12),
