@@ -1614,12 +1614,12 @@ class _LogFeedAction extends StatelessWidget {
     return CupertinoButton(
       padding: const EdgeInsets.symmetric(vertical: 18),
       borderRadius: BorderRadius.circular(24),
-      color: palette.surface,
+      color: palette.accent,
       onPressed: onPressed,
       child: Icon(
         CupertinoIcons.plus,
         size: 25,
-        color: palette.accent,
+        color: palette.onAccent,
         semanticLabel: 'Log a feed',
       ),
     );
