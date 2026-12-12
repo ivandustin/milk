@@ -411,48 +411,50 @@ class _DashboardState extends State<Dashboard> {
                           ],
                         ],
                       );
-                      final intakeCards = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Semantics(
-                            hint: 'Opens feed settings',
-                            child: CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: settings,
-                              child: DefaultTextStyle(
-                                style: DefaultTextStyle.of(context).style,
-                                child: _intakeCard(now, lastFeed, palette),
+                      final intakeCard = ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Semantics(
+                              hint: 'Opens feed settings',
+                              child: CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                onPressed: settings,
+                                child: DefaultTextStyle(
+                                  style: DefaultTextStyle.of(context).style,
+                                  child: _intakeCard(now, lastFeed, palette),
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          _FeedingSummary(
-                            onPressed: _showDailyStats,
-                            palette: palette,
-                            total: todayTotal,
-                            count: todayCount,
-                            lastFeed: lastFeedToday == null
-                                ? null
-                                : clock(lastFeedToday.toLocal()),
-                            yesterdayTotal: yesterdayTotal,
-                            yesterdayCount: yesterdayCount,
-                            dailyAverage: dailyAverage,
-                            daysWithFeeds: loggedDays.length,
-                          ),
-                        ],
+                            _FeedingSummary(
+                              onPressed: _showDailyStats,
+                              palette: palette,
+                              total: todayTotal,
+                              count: todayCount,
+                              lastFeed: lastFeedToday == null
+                                  ? null
+                                  : clock(lastFeedToday.toLocal()),
+                              yesterdayTotal: yesterdayTotal,
+                              yesterdayCount: yesterdayCount,
+                              dailyAverage: dailyAverage,
+                              daysWithFeeds: loggedDays.length,
+                            ),
+                          ],
+                        ),
                       );
                       return constraints.maxWidth >= 720
                           ? Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                  Expanded(flex: 4, child: intakeCards),
+                                  Expanded(flex: 4, child: intakeCard),
                                   const SizedBox(width: 32),
                                   Expanded(flex: 6, child: history),
                                 ])
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                  intakeCards,
+                                  intakeCard,
                                   const SizedBox(height: 32),
                                   history,
                                 ]);
@@ -487,20 +489,23 @@ class _DashboardState extends State<Dashboard> {
       ],
     );
     if (goal == null || hours == null) {
-      return _Panel(
+      return ColoredBox(
         color: palette.mint,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            heading,
-            const SizedBox(height: 8),
-            const Text(
-                'Set your usual feed amount and expected duration to see an estimate.'),
-            if (lastFeedCaption != null) ...[
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              heading,
               const SizedBox(height: 8),
-              lastFeedCaption,
+              const Text(
+                  'Set your usual feed amount and expected duration to see an estimate.'),
+              if (lastFeedCaption != null) ...[
+                const SizedBox(height: 8),
+                lastFeedCaption,
+              ],
             ],
-          ],
+          ),
         ),
       );
     }
@@ -525,8 +530,7 @@ class _DashboardState extends State<Dashboard> {
       previousTime = feed.time;
     }
     final adjustedIntake = drain(balance, previousTime, now);
-    final estimated = adjustedIntake.round();
-    final remaining = goal - estimated;
+    final remaining = math.max(0, goal - adjustedIntake.round());
     final progress = adjustedIntake / goal;
     final percent = (progress * 100).round();
     final hoursLabel =
@@ -535,9 +539,8 @@ class _DashboardState extends State<Dashboard> {
 
     const estimateRowPadding =
         EdgeInsets.symmetric(horizontal: 20, vertical: 14);
-    return _Panel(
+    return ColoredBox(
       color: palette.mint,
-      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -569,18 +572,17 @@ class _DashboardState extends State<Dashboard> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                '$estimated ml',
+                                '$percent%',
                                 style: _section.copyWith(
                                   fontSize: 40,
                                   letterSpacing: -1,
                                   color: palette.accent,
                                 ),
                               ),
+                              const SizedBox(height: 8),
                               Text(
-                                '$percent% of a usual feed',
-                                style: _strong.copyWith(
-                                  fontSize: 16,
-                                ),
+                                '$remaining ml to full',
+                                style: _strong,
                               ),
                               if (lastFeedCaption != null) ...[
                                 const SizedBox(height: 8),
@@ -596,49 +598,9 @@ class _DashboardState extends State<Dashboard> {
               ],
             ),
           ),
-          ColoredBox(
-            color: palette.surface,
-            child: Padding(
-              padding: estimateRowPadding,
-              child: MergeSemantics(
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  spacing: 12,
-                  overflowSpacing: 4,
-                  children: [
-                    const Text('Usual feed amount', style: _strong),
-                    Text(
-                      '$goal ml',
-                      style: _section.copyWith(
-                        fontSize: 20,
-                        color: palette.accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (remaining > 0)
-            ColoredBox(
-              color: palette.gold,
-              child: Padding(
-                padding: estimateRowPadding,
-                child: Text(
-                  '$remaining ml to reach the usual feed amount',
-                  style: _strong,
-                ),
-              ),
-            ),
           Container(
             padding: estimateRowPadding,
-            decoration: BoxDecoration(
-              color: palette.blue,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(24),
-              ),
-            ),
+            color: palette.blue,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1423,9 +1385,8 @@ class _FeedingSummary extends StatelessWidget {
       fontSize: 20,
       color: palette.accent,
     );
-    final card = _Panel(
+    final card = ColoredBox(
       color: palette.peach,
-      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1537,12 +1498,7 @@ class _FeedingSummary extends StatelessWidget {
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            decoration: BoxDecoration(
-              color: palette.blue,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(24),
-              ),
-            ),
+            color: palette.blue,
             child: MergeSemantics(
               child: OverflowBar(
                 alignment: MainAxisAlignment.spaceBetween,

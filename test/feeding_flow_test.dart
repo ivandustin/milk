@@ -515,11 +515,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
 
-    expect(find.text('83% of a usual feed'), findsOneWidget);
-    expect(find.text('75 ml'), findsOneWidget);
-    expect(find.text('Usual feed amount'), findsOneWidget);
-    expect(find.text('90 ml'), findsOneWidget);
-    expect(find.text('15 ml to reach the usual feed amount'), findsOneWidget);
+    expect(find.text('83%'), findsOneWidget);
+    expect(find.text('of a usual feed'), findsNothing);
+    expect(find.text('Last feed 1h 0m ago'), findsOneWidget);
+    expect(find.text('75 ml'), findsNothing);
+    expect(find.text('Usual feed amount'), findsNothing);
+    expect(find.text('90 ml'), findsNothing);
+    expect(find.text('15 ml to full'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 
@@ -540,21 +542,20 @@ void main() {
       await tester.pumpWidget(const Melk());
       await tester.pumpAndSettle();
 
-      expect(find.text('$estimated% of a usual feed'), findsOneWidget);
+      expect(find.text('$estimated%'), findsOneWidget);
       final estimateCard = find.ancestor(
         of: find.text('Estimated milk remaining'),
         matching: find.byType(CupertinoButton),
       );
       expect(
         find.descendant(of: estimateCard, matching: find.text('$estimated ml')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(of: estimateCard, matching: find.text('100 ml')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.text('${100 - estimated} ml to reach the usual feed amount'),
-          findsOneWidget);
+      expect(find.text('${100 - estimated} ml to full'), findsOneWidget);
       expect(
           find.text('$logged ml logged in the last 2 hours'), findsOneWidget);
     });
@@ -570,7 +571,7 @@ void main() {
     final setupPrompt = find.text(
         'Set your usual feed amount and expected duration to see an estimate.');
     expect(setupPrompt, findsOneWidget);
-    expect(find.text('0% of a usual feed'), findsNothing);
+    expect(find.text('0%'), findsNothing);
     final estimateHeading = find.text('Estimated milk remaining');
     await tester.ensureVisible(estimateHeading);
     await tester.tap(estimateHeading);
@@ -592,7 +593,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getDouble('hours'), 3);
     expect(setupPrompt, findsNothing);
-    expect(find.text('0% of a usual feed'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
   });
   testWidgets('reveals Delete on swipe and confirms before removing a feed',
       (tester) async {
