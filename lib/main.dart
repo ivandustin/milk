@@ -560,7 +560,7 @@ class _DashboardState extends State<Dashboard> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                '$remaining ml to full',
+                                '$remaining ml to full tank',
                                 style: _strong,
                               ),
                             ],

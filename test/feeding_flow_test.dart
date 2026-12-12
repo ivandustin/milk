@@ -488,7 +488,7 @@ void main() {
     expect(find.text('75 ml'), findsNothing);
     expect(find.text('Usual feed amount'), findsNothing);
     expect(find.text('90 ml'), findsNothing);
-    expect(find.text('15 ml to full'), findsOneWidget);
+    expect(find.text('15 ml to full tank'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 
@@ -522,7 +522,7 @@ void main() {
         find.descendant(of: estimateCard, matching: find.text('100 ml')),
         findsNothing,
       );
-      expect(find.text('${100 - estimated} ml to full'), findsOneWidget);
+      expect(find.text('${100 - estimated} ml to full tank'), findsOneWidget);
       expect(
           find.text('$logged ml logged in the last 2 hours'), findsOneWidget);
     });
