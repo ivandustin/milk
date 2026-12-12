@@ -339,13 +339,6 @@ class _DashboardState extends State<Dashboard> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    DateTime? lastFeed;
-    for (final feed in feeds) {
-      if (!feed.time.isAfter(now) &&
-          (lastFeed == null || feed.time.isAfter(lastFeed))) {
-        lastFeed = feed.time;
-      }
-    }
     final palette = _Palette(context);
     final inset = _pageInset(context);
     final safePadding = MediaQuery.paddingOf(context);
@@ -411,7 +404,7 @@ class _DashboardState extends State<Dashboard> {
                                 onPressed: settings,
                                 child: DefaultTextStyle(
                                   style: DefaultTextStyle.of(context).style,
-                                  child: _intakeCard(now, lastFeed, palette),
+                                  child: _intakeCard(now, palette),
                                 ),
                               ),
                             ),
@@ -462,16 +455,10 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget _intakeCard(DateTime now, DateTime? lastFeed, _Palette palette) {
+  Widget _intakeCard(DateTime now, _Palette palette) {
     final goal = this.goal;
     final hours = this.hours;
     final estimateCaption = TextStyle(fontSize: 14, color: palette.muted);
-    final lastFeedCaption = lastFeed == null
-        ? null
-        : Text(
-            'Last feed ${_elapsedLabel(now.difference(lastFeed))} ago',
-            style: estimateCaption.copyWith(fontSize: 13),
-          );
     final heading = Row(
       children: [
         Expanded(
@@ -496,10 +483,6 @@ class _DashboardState extends State<Dashboard> {
               const SizedBox(height: 8),
               const Text(
                   'Set your usual feed amount and expected duration to see an estimate.'),
-              if (lastFeedCaption != null) ...[
-                const SizedBox(height: 8),
-                lastFeedCaption,
-              ],
             ],
           ),
         ),
@@ -580,10 +563,6 @@ class _DashboardState extends State<Dashboard> {
                                 '$remaining ml to full',
                                 style: _strong,
                               ),
-                              if (lastFeedCaption != null) ...[
-                                const SizedBox(height: 8),
-                                lastFeedCaption,
-                              ],
                             ],
                           ),
                         ),

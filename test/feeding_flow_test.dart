@@ -411,17 +411,6 @@ void main() {
         tester.getTopLeft(heading).dy,
         greaterThan(
             tester.getBottomLeft(find.text('Estimated milk remaining')).dy));
-    final estimateCard = find.ancestor(
-      of: find.text('Estimated milk remaining'),
-      matching: find.byType(CupertinoButton),
-    );
-    expect(
-      find.descendant(
-        of: estimateCard,
-        matching: find.text('Last feed <1 min ago'),
-      ),
-      findsOneWidget,
-    );
     expect(find.text('105 ml'), findsNothing);
     expect(find.text('115 ml'), findsNothing);
     expect(find.text('7-day average'), findsNothing);
@@ -495,7 +484,7 @@ void main() {
 
     expect(find.text('83%'), findsOneWidget);
     expect(find.text('of a usual feed'), findsNothing);
-    expect(find.text('Last feed 1h 0m ago'), findsOneWidget);
+    expect(find.text('Last feed 1h 0m ago'), findsNothing);
     expect(find.text('75 ml'), findsNothing);
     expect(find.text('Usual feed amount'), findsNothing);
     expect(find.text('90 ml'), findsNothing);
