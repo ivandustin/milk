@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride, kIsWeb;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:melk/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,7 +85,10 @@ void main() {
     await tester.tap(logFeed);
     await tester.pumpAndSettle();
     final clock = find.byIcon(CupertinoIcons.clock);
-    await tester.scrollUntilVisible(clock, 80);
+    final editor = tester.getRect(find.byType(ListView));
+    await tester.dragFrom(
+        Offset(editor.left + 24, editor.center.dy), const Offset(0, -260));
+    await tester.pumpAndSettle();
     await Scrollable.ensureVisible(tester.element(clock), alignment: 0.5);
     await tester.pumpAndSettle();
     expect(clock.hitTestable(), findsOneWidget);
@@ -148,14 +152,26 @@ void main() {
 
     final bottle = find.bySemanticsLabel('Bottle volume');
     expect(find.text('0 ml'), findsOneWidget);
+    expect(find.text('180 ml'), findsOneWidget);
+    expect(tester.getSemantics(bottle).value, '0 millilitres');
+    final increase = find.bySemanticsLabel('Increase by 10 ml');
+    final decrease = find.bySemanticsLabel('Decrease by 10 ml');
+    expect(tester.getCenter(increase).dx,
+        greaterThan(tester.getRect(bottle).right));
+    await tester.tap(increase);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(bottle).value, '10 millilitres');
+    await tester.tap(decrease);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(bottle).value, '0 millilitres');
     final drag = await tester.startGesture(tester.getCenter(bottle));
     await drag.moveBy(const Offset(0, -25));
     await tester.pump();
-    expect(find.text('20 ml'), findsOneWidget);
+    expect(tester.getSemantics(bottle).value, '20 millilitres');
     await drag.moveBy(const Offset(0, -75));
     await drag.up();
     await tester.pumpAndSettle();
-    expect(find.text('0 ml'), findsNothing);
+    expect(tester.getSemantics(bottle).value, isNot('20 millilitres'));
 
     await tester.ensureVisible(find.byIcon(CupertinoIcons.clock));
     await tester.tap(find.byIcon(CupertinoIcons.clock));
@@ -185,7 +201,7 @@ void main() {
     final logFeed = find.bySemanticsLabel('Log a feed');
     await tester.tap(logFeed);
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Decrease by 10 ml'));
+    tester.semantics.decrease(find.semantics.byLabel('Bottle volume'));
     await tester.pumpAndSettle();
     expect(tester.getSemantics(find.bySemanticsLabel('Bottle volume')).value,
         '0 millilitres');
@@ -357,8 +373,13 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.text('Edit feed'), findsOneWidget);
-    expect(find.text('90 ml'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Increase by 10 ml'));
+    final bottle = find.bySemanticsLabel('Bottle volume');
+    expect(tester.getSemantics(bottle).value, '90 millilitres');
+    Focus.of(tester.element(find.text('180 ml'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(tester.getSemantics(bottle).value, '100 millilitres');
     final clock = find.byIcon(CupertinoIcons.clock);
     await tester.ensureVisible(clock);
     await tester.tap(clock);
@@ -650,7 +671,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final (entry, content) in [
-      (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
+      (find.bySemanticsLabel('Log a feed'), find.text('Log a feed')),
       (find.text('Estimated milk remaining'), find.text('Usual feed')),
     ]) {
       await tester.tap(entry);
@@ -669,7 +690,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final (entry, content) in [
-      (find.bySemanticsLabel('Log a feed'), find.text('Milk volume')),
+      (find.bySemanticsLabel('Log a feed'), find.text('Log a feed')),
       (find.text('Estimated milk remaining'), find.text('Usual feed')),
       (find.text('Daily stats'), find.text('No feeds logged yet')),
     ]) {
@@ -724,7 +745,7 @@ void main() {
 
     final entry = find.bySemanticsLabel('Log a feed');
     final close = find.byIcon(CupertinoIcons.xmark);
-    final body = find.text('Milk volume');
+    final body = find.text('Log a feed');
     for (final direction in [const Offset(0, 1), const Offset(1, 0)]) {
       await tester.tap(entry);
       await tester.pumpAndSettle();

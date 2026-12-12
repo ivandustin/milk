@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsRole;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1887,6 +1888,7 @@ class _FeedEditorState extends State<_FeedEditor> {
   late DateTime? reusedBottleTime = _initialBottleTime;
   int _volumeAtDragStart = 0;
   double _volumeDragDistance = 0;
+  bool _volumeFocused = false;
 
   DateTime? get _initialBottleTime {
     final initial = widget.initial;
@@ -1947,92 +1949,75 @@ class _FeedEditorState extends State<_FeedEditor> {
   void changeAmount(int next) =>
       setState(() => amount = next.clamp(minAmount, maxAmount));
 
-  Widget _bottle(_Palette palette) {
-    const bottleHeight = 184.0;
+  Widget _bottle(BuildContext context, _Palette palette) {
+    final height =
+        (MediaQuery.sizeOf(context).height * .46).clamp(240.0, 320.0);
+    const scaleInset = 28.0;
+    final scaleHeight = height - 2 * scaleInset;
+    double level(double volume) =>
+        scaleInset + (1 - volume / maxAmount) * scaleHeight;
+    final fillLevel = level(amount.toDouble());
+    final markingStep = maxAmount >= 8 * volumeStep ? volumeStep : 1;
+    final markings = {
+      minAmount,
+      for (var i = 1; i < 4; i++)
+        (maxAmount * i / 4 / markingStep).round() * markingStep,
+      maxAmount,
+    };
 
     void pickVolume(Offset position) {
-      final fraction = (1 - position.dy / bottleHeight).clamp(0.0, 1.0);
-      final rawAmount = fraction * maxAmount;
+      final fraction =
+          (1 - (position.dy - scaleInset) / scaleHeight).clamp(0.0, 1.0);
       changeAmount(fraction == 1
           ? maxAmount
-          : (rawAmount / volumeStep).round() * volumeStep);
+          : (fraction * maxAmount / volumeStep).round() * volumeStep);
     }
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 44,
-          height: 22,
+          width: 52,
+          height: 25,
           decoration: BoxDecoration(
-              color: palette.peach,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(22))),
+            color: palette.peach,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          ),
         ),
         Container(
-          width: 98,
-          height: 14,
+          width: 108,
+          height: 16,
           decoration: BoxDecoration(
-              color: palette.accent, borderRadius: BorderRadius.circular(8)),
+            color: palette.accent,
+            borderRadius: BorderRadius.circular(8),
+          ),
         ),
-        Container(
-          width: 136,
-          height: bottleHeight,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-              color: palette.blue, borderRadius: BorderRadius.circular(32)),
-          child: Stack(fit: StackFit.expand, children: [
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: FractionallySizedBox(
-                alignment: Alignment.bottomCenter,
-                heightFactor: amount / maxAmount,
-                widthFactor: 1,
-                child: ColoredBox(color: palette.mint),
-              ),
-            ),
-            Positioned(
-              top: 16,
-              right: 12,
-              bottom: 16,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: List.generate(
-                    7,
-                    (i) => Container(
-                        width: i.isEven ? 19 : 9,
-                        height: 2,
-                        color: palette.muted)),
-              ),
-            ),
-            Align(
-              alignment:
-                  Alignment(0, (1 - 2 * amount / maxAmount).clamp(-.92, .92)),
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                    color: palette.accent,
-                    borderRadius: BorderRadius.circular(4)),
-              ),
-            ),
-            Semantics(
-              container: true,
-              label: 'Bottle volume',
-              value: '$amount millilitres',
-              increasedValue: amount < maxAmount
-                  ? '${math.min(amount + volumeStep, maxAmount)} millilitres'
-                  : null,
-              decreasedValue: amount > minAmount
-                  ? '${math.max(amount - volumeStep, minAmount)} millilitres'
-                  : null,
-              onIncrease: amount < maxAmount
-                  ? () => changeAmount(math.min(amount + volumeStep, maxAmount))
-                  : null,
-              onDecrease: amount > minAmount
-                  ? () => changeAmount(math.max(amount - volumeStep, minAmount))
-                  : null,
+        Semantics(
+          container: true,
+          slider: true,
+          label: 'Bottle volume',
+          value: '$amount millilitres',
+          increasedValue: amount < maxAmount
+              ? '${math.min(amount + volumeStep, maxAmount)} millilitres'
+              : null,
+          decreasedValue: amount > minAmount
+              ? '${math.max(amount - volumeStep, minAmount)} millilitres'
+              : null,
+          onIncrease: amount < maxAmount
+              ? () => changeAmount(amount + volumeStep)
+              : null,
+          onDecrease: amount > minAmount
+              ? () => changeAmount(amount - volumeStep)
+              : null,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  changeAmount(amount + volumeStep),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  changeAmount(amount - volumeStep),
+            },
+            child: Focus(
+              onFocusChange: (focused) =>
+                  setState(() => _volumeFocused = focused),
               child: MouseRegion(
                 cursor: SystemMouseCursors.resizeUpDown,
                 child: GestureDetector(
@@ -2047,15 +2032,110 @@ class _FeedEditorState extends State<_FeedEditor> {
                   onVerticalDragUpdate: (details) {
                     _volumeDragDistance -= details.delta.dy;
                     final change =
-                        _volumeDragDistance * maxAmount / bottleHeight;
+                        _volumeDragDistance * maxAmount / scaleHeight;
                     final steps = (change / volumeStep).round();
-                    final next = _volumeAtDragStart + steps * volumeStep;
-                    changeAmount(next);
+                    changeAmount(_volumeAtDragStart + steps * volumeStep);
                   },
+                  child: Container(
+                    width: 184,
+                    height: height,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: palette.blue,
+                      borderRadius: BorderRadius.circular(36),
+                    ),
+                    foregroundDecoration: _volumeFocused
+                        ? BoxDecoration(
+                            border: Border.all(color: palette.accent, width: 2),
+                            borderRadius: BorderRadius.circular(36),
+                          )
+                        : null,
+                    child: ExcludeSemantics(
+                      child: Stack(children: [
+                        if (amount > minAmount)
+                          Positioned(
+                            top: fillLevel,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: ColoredBox(color: palette.mint),
+                          ),
+                        for (final marking in markings)
+                          Positioned(
+                            top: level(marking.toDouble()) - 16,
+                            left: 0,
+                            right: 0,
+                            height: 32,
+                            child: FractionallySizedBox(
+                              widthFactor: .46,
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 12),
+                                child: Row(children: [
+                                  Container(
+                                      width: 12,
+                                      height: 2,
+                                      color: palette.muted),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('$marking ml',
+                                          style: TextStyle(
+                                              color: palette.muted,
+                                              fontSize: 14)),
+                                    ),
+                                  ),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          top: fillLevel - 16,
+                          left: 0,
+                          right: 0,
+                          height: 32,
+                          child: FractionallySizedBox(
+                            widthFactor: .5,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    margin: const EdgeInsets.only(left: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: palette.accent,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('$amount',
+                                          style: TextStyle(
+                                            color: palette.onAccent,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                          )),
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                    width: 14,
+                                    height: 2,
+                                    color: palette.accent),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ]),
+          ),
         ),
       ],
     );
@@ -2086,66 +2166,19 @@ class _FeedEditorState extends State<_FeedEditor> {
         padding: EdgeInsets.fromLTRB(
             _pageInset(context), 8, _pageInset(context), 16),
         children: [
-          _Panel(
-            color: palette.surface,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Milk volume', style: _strong),
-                const SizedBox(height: 12),
-                LayoutBuilder(builder: (context, constraints) {
-                  final controls = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('$amount ml',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              fontSize: 38,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -1.2)),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _volumeButton(
-                            palette,
-                            CupertinoIcons.minus,
-                            'Decrease by 10 ml',
-                            amount > minAmount
-                                ? () => changeAmount(amount - volumeStep)
-                                : null,
-                          ),
-                          _volumeButton(
-                            palette,
-                            CupertinoIcons.plus,
-                            'Increase by 10 ml',
-                            amount < maxAmount
-                                ? () => changeAmount(amount + volumeStep)
-                                : null,
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                  final bottle = _bottle(palette);
-                  if (constraints.maxWidth < 260) {
-                    return Column(children: [
-                      bottle,
-                      const SizedBox(height: 12),
-                      controls,
-                    ]);
-                  }
-                  return Row(children: [
-                    bottle,
-                    const SizedBox(width: 12),
-                    Expanded(child: controls),
-                  ]);
-                }),
-              ],
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(child: _bottle(context, palette)),
+              const SizedBox(width: 12),
+              Column(
+                children: [
+                  _volumeButton(palette, volumeStep),
+                  const SizedBox(height: 8),
+                  _volumeButton(palette, -volumeStep),
+                ],
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           CupertinoButton(
@@ -2230,26 +2263,26 @@ class _FeedEditorState extends State<_FeedEditor> {
     );
   }
 
-  Widget _volumeButton(
-    _Palette palette,
-    IconData icon,
-    String label,
-    VoidCallback? onPressed,
-  ) =>
-      CupertinoButton(
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.all(12),
-        color: palette.blue,
-        disabledColor: palette.blue.withValues(alpha: .45),
-        borderRadius: BorderRadius.circular(14),
-        onPressed: onPressed,
-        child: Icon(icon,
-            semanticLabel: label,
-            size: 20,
-            color: onPressed == null
-                ? palette.muted.withValues(alpha: .6)
-                : palette.accent),
-      );
+  Widget _volumeButton(_Palette palette, int delta) {
+    final increases = delta > 0;
+    final enabled = increases ? amount < maxAmount : amount > minAmount;
+    return CupertinoButton(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.all(12),
+      color: palette.blue,
+      disabledColor: palette.blue.withValues(alpha: .45),
+      borderRadius: BorderRadius.circular(14),
+      onPressed: enabled ? () => changeAmount(amount + delta) : null,
+      child: Icon(
+        increases ? CupertinoIcons.plus : CupertinoIcons.minus,
+        semanticLabel: increases
+            ? 'Increase by $volumeStep ml'
+            : 'Decrease by $volumeStep ml',
+        size: 20,
+        color: enabled ? palette.accent : palette.muted.withValues(alpha: .6),
+      ),
+    );
+  }
 }
 
 class _Preferences {
