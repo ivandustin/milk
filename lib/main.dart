@@ -468,7 +468,7 @@ class _DashboardState extends State<Dashboard> {
         Expanded(
           child: Semantics(
             header: true,
-            child: const Text('Estimated milk remaining', style: _section),
+            child: const Text('Feed estimate', style: _section),
           ),
         ),
         const SizedBox(width: 12),
