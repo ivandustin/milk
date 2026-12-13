@@ -507,7 +507,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final time = DateTime.now().subtract(const Duration(hours: 1));
     SharedPreferences.setMockInitialValues({
-      'goal': 90,
+      'goal': 150,
       'hours': 2.0,
       'feeds': jsonEncode([Feed(time, 120).toJson()]),
     });
@@ -522,51 +522,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
 
-    expect(find.text('83%'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
     expect(find.text('of a usual feed'), findsNothing);
     expect(find.text('Last feed 1h 0m ago'), findsNothing);
-    expect(find.text('75 ml'), findsNothing);
     expect(find.text('Usual feed amount'), findsNothing);
-    expect(find.text('90 ml'), findsNothing);
-    expect(find.text('15 ml to full tank'), findsOneWidget);
+    expect(find.text('150 ml'), findsNothing);
+    expect(find.text('30 ml to full tank'), findsOneWidget);
     expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
   });
 
-  for (final (logged, estimated) in [(100, 50), (50, 0)]) {
-    testWidgets('estimates $estimated ml from $logged ml logged one hour ago',
-        (tester) async {
-      addTearDown(
-          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      final time = DateTime.now().subtract(const Duration(hours: 1));
-      SharedPreferences.setMockInitialValues({
-        'goal': 100,
-        'hours': 2.0,
-        'feeds': jsonEncode([Feed(time, logged).toJson()]),
-      });
-
-      await tester.pumpWidget(const Melk());
-      await tester.pumpAndSettle();
-
-      expect(find.text('$estimated%'), findsOneWidget);
-      final estimateCard = find.ancestor(
-        of: find.text('Estimated milk remaining'),
-        matching: find.byType(CupertinoButton),
-      );
-      expect(
-        find.descendant(of: estimateCard, matching: find.text('$estimated ml')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: estimateCard, matching: find.text('100 ml')),
-        findsNothing,
-      );
-      expect(find.text('${100 - estimated} ml to full tank'), findsOneWidget);
-      expect(
-          find.text('$logged ml logged in the last 2 hours'), findsOneWidget);
+  testWidgets('sums only feeds in the configured time window', (tester) async {
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      'goal': 100,
+      'hours': 2.0,
+      'feeds': jsonEncode([
+        Feed(now.subtract(const Duration(minutes: 30)), 20).toJson(),
+        Feed(now.subtract(const Duration(minutes: 90)), 30).toJson(),
+        Feed(now.subtract(const Duration(hours: 3)), 40).toJson(),
+        Feed(now.add(const Duration(hours: 1)), 60).toJson(),
+      ]),
     });
-  }
+
+    await tester.pumpWidget(const Melk());
+    await tester.pumpAndSettle();
+
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('50 ml to full tank'), findsOneWidget);
+    expect(find.text('50 ml logged in the last 2 hours'), findsOneWidget);
+  });
 
   testWidgets(
       'changes how long a usual feed is expected to last with the settings wheel',

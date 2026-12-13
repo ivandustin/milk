@@ -495,26 +495,11 @@ class _DashboardState extends State<Dashboard> {
 
     final window = Duration(seconds: (hours * 3600).round());
     final cutoff = now.subtract(window);
-    final recent = feeds
+    final total = feeds
         .where((feed) => feed.time.isAfter(cutoff) && !feed.time.isAfter(now))
-        .toList();
-    final total = recent.fold(0, (sum, feed) => sum + feed.amount);
-    recent.sort((a, b) => a.time.compareTo(b.time));
-    final goalPerMicrosecond = goal / window.inMicroseconds;
-    double drain(double amount, DateTime from, DateTime to) => math.max(
-          0.0,
-          amount - to.difference(from).inMicroseconds * goalPerMicrosecond,
-        );
-
-    var balance = 0.0;
-    var previousTime = cutoff;
-    for (final feed in recent) {
-      balance = drain(balance, previousTime, feed.time) + feed.amount;
-      previousTime = feed.time;
-    }
-    final adjustedIntake = drain(balance, previousTime, now);
-    final remaining = math.max(0, goal - adjustedIntake.round());
-    final progress = adjustedIntake / goal;
+        .fold(0, (sum, feed) => sum + feed.amount);
+    final remaining = math.max(0, goal - total);
+    final progress = total / goal;
     final percent = (progress * 100).round();
     final hoursLabel =
         hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
@@ -589,7 +574,7 @@ class _DashboardState extends State<Dashboard> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'The estimate decreases over time based on your usual feed settings. Babies’ needs vary.',
+                  'The percentage compares milk logged in this time window with one usual feed. Babies’ needs vary.',
                   style: estimateCaption,
                 ),
               ],
