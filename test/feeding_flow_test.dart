@@ -435,10 +435,8 @@ void main() {
 
     final heading = find.text('Daily stats');
     expect(heading, findsOneWidget);
-    expect(
-        tester.getTopLeft(heading).dy,
-        greaterThan(
-            tester.getBottomLeft(find.text('Feed goal')).dy));
+    expect(tester.getTopLeft(heading).dy,
+        greaterThan(tester.getBottomLeft(find.text('Feed goal')).dy));
     expect(find.text('105 ml'), findsNothing);
     expect(find.text('115 ml'), findsNothing);
     expect(find.text('7-day average'), findsNothing);
@@ -502,7 +500,8 @@ void main() {
     expect(heading, findsOneWidget);
   });
 
-  testWidgets('shows the amount left to reach the feed goal separately from logged milk',
+  testWidgets(
+      'shows the amount left to reach the feed goal separately from logged milk',
       (tester) async {
     final time = DateTime.now().subtract(const Duration(hours: 1));
     SharedPreferences.setMockInitialValues({
@@ -525,6 +524,80 @@ void main() {
     expect(find.text('30 ml'), findsOneWidget);
     expect(find.text('Remaining'), findsOneWidget);
     expect(find.text('Logged in the last 2 hours'), findsOneWidget);
+  });
+
+  for (final amount in [399, 400, 410]) {
+    testWidgets('shows the stomach page at the goal threshold for $amount ml',
+        (tester) async {
+      final now = DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        'goal': 400,
+        'hours': 2.0,
+        'feeds': jsonEncode([
+          Feed(now.subtract(const Duration(minutes: 10)), amount).toJson(),
+        ]),
+      });
+      await tester.pumpWidget(const Melk());
+      await tester.pumpAndSettle();
+
+      final open = find.text('Stomach analysis');
+      if (amount < 400) {
+        expect(open, findsNothing);
+        expect(find.text('99%'), findsOneWidget);
+        return;
+      }
+
+      expect(open, findsOneWidget);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.text('Stomach analysis').hitTestable(), findsOneWidget);
+
+      await tester.tap(find.byIcon(CupertinoIcons.xmark));
+      await tester.pumpAndSettle();
+      expect(open, findsOneWidget);
+    });
+  }
+
+  testWidgets('shows the stomach estimate and remaining amount',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final now = DateTime.now();
+    SharedPreferences.setMockInitialValues({
+      'goal': 80,
+      'hours': 2.0,
+      'feeds': jsonEncode([
+        Feed(now.subtract(const Duration(hours: 1)), 80).toJson(),
+        Feed(DateTime(now.year, now.month, now.day - 2), 100).toJson(),
+        Feed(DateTime(now.year, now.month, now.day - 3), 100).toJson(),
+      ]),
+    });
+
+    await tester.pumpWidget(const Melk());
+    await tester.pumpAndSettle();
+    final open = find.text('Stomach analysis');
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current estimate'), findsOneWidget);
+    expect(find.text('76%'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('77 mL'), 100);
+    expect(find.text('Estimated milk'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('24 mL'), 100);
+    expect(find.text('To reach one average feed'), findsOneWidget);
+    expect(find.text('Logged milk'), findsNothing);
+    await tester.scrollUntilVisible(find.text('1440 min'), 120);
+    expect(find.text('Feeding averages'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sums only feeds in the configured time window', (tester) async {
@@ -551,15 +624,14 @@ void main() {
     expect(find.text('Logged in the last 2 hours'), findsOneWidget);
   });
 
-  testWidgets(
-      'changes the feed goal time window with the settings wheel',
+  testWidgets('changes the feed goal time window with the settings wheel',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.slider_horizontal_3), findsNothing);
-    final setupPrompt = find.text(
-        'Set a feed goal and time window to track your progress.');
+    final setupPrompt =
+        find.text('Set a feed goal and time window to track your progress.');
     expect(setupPrompt, findsOneWidget);
     expect(find.text('0%'), findsNothing);
     final goalHeading = find.text('Feed goal');

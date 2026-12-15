@@ -301,8 +301,7 @@ class _DashboardState extends State<Dashboard> {
     await _save();
   }
 
-  void _showDailyStats() {
-    final now = DateTime.now();
+  Map<DateTime, List<Feed>> _feedsByDay(DateTime now) {
     final feedsByDay = <DateTime, List<Feed>>{};
     for (final feed in feeds) {
       if (feed.amount == 0 || feed.time.isAfter(now)) continue;
@@ -310,6 +309,12 @@ class _DashboardState extends State<Dashboard> {
       final day = DateTime(localTime.year, localTime.month, localTime.day);
       (feedsByDay[day] ??= []).add(feed);
     }
+    return feedsByDay;
+  }
+
+  void _showDailyStats() {
+    final now = DateTime.now();
+    final feedsByDay = _feedsByDay(now);
     for (final dayFeeds in feedsByDay.values) {
       dayFeeds.sort((a, b) => b.time.compareTo(a.time));
     }
@@ -372,23 +377,10 @@ class _DashboardState extends State<Dashboard> {
                       final history = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Semantics(
-                                  header: true,
-                                  child: const Text('Feeding history',
-                                      style: _section),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              SvgPicture.asset(
-                                'web/art/pip.svg',
-                                width: 36,
-                                height: 36,
-                                excludeFromSemantics: true,
-                              ),
-                            ],
+                          Semantics(
+                            header: true,
+                            child:
+                                const Text('Feeding history', style: _section),
                           ),
                           const SizedBox(height: 16),
                           _LogFeedAction(onPressed: addFeed),
@@ -413,20 +405,11 @@ class _DashboardState extends State<Dashboard> {
                           ],
                         ],
                       );
+                      final windowTotal = _loggedAmount(now);
                       final intakeCard = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Semantics(
-                            hint: 'Opens the feed goal editor',
-                            child: CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: settings,
-                              child: DefaultTextStyle(
-                                style: DefaultTextStyle.of(context).style,
-                                child: _intakeCard(context, now, palette),
-                              ),
-                            ),
-                          ),
+                          _intakeCard(context, windowTotal, palette),
                           const SizedBox(height: 12),
                           CupertinoButton(
                             padding: EdgeInsets.zero,
@@ -474,9 +457,274 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget _intakeCard(BuildContext context, DateTime now, _Palette palette) {
+  int _loggedAmount(DateTime now) {
+    final window = Duration(seconds: ((hours ?? 0) * 3600).round());
+    final cutoff = now.subtract(window);
+    return feeds
+        .where((feed) => feed.time.isAfter(cutoff) && !feed.time.isAfter(now))
+        .fold(0, (sum, feed) => sum + feed.amount);
+  }
+
+  String _hoursLabel(double hours) {
+    final amount = hours == hours.roundToDouble() ? hours.round() : hours;
+    return '$amount ${hours == 1 ? 'hour' : 'hours'}';
+  }
+
+  void _showStomachLoad() {
+    final updates = Stream<DateTime>.periodic(
+      const Duration(seconds: 30),
+      (_) => DateTime.now(),
+    );
+    Navigator.of(context).push<void>(
+      _FullPage.route(
+        context,
+        builder: (context) {
+          final inset = _pageInset(context);
+          return _FullPage(
+            title: 'Stomach analysis',
+            child: ListView(
+              physics: _pageScrollPhysics,
+              padding: EdgeInsets.fromLTRB(inset, 4, inset, 24),
+              children: [
+                StreamBuilder<DateTime>(
+                  stream: updates,
+                  builder: (context, snapshot) => _stomachLoadContent(
+                    snapshot.data ?? DateTime.now(),
+                    _Palette(context),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _stomachLoadContent(DateTime now, _Palette palette) {
+    final today = DateTime(now.year, now.month, now.day);
+    final baselineStart = DateTime(now.year, now.month, now.day - 7);
+    final baselineFeeds = feeds
+        .where((feed) =>
+            feed.amount > 0 &&
+            !feed.time.isBefore(baselineStart) &&
+            feed.time.isBefore(today))
+        .toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+    final averageAmount = baselineFeeds.isEmpty
+        ? null
+        : baselineFeeds.fold<int>(0, (sum, feed) => sum + feed.amount) /
+            baselineFeeds.length;
+    var gapCount = 0;
+    var totalGapMilliseconds = 0;
+    for (var i = 1; i < baselineFeeds.length; i++) {
+      final gap = baselineFeeds[i]
+          .time
+          .difference(baselineFeeds[i - 1].time)
+          .inMilliseconds;
+      if (gap <= 0) continue;
+      gapCount++;
+      totalGapMilliseconds += gap;
+    }
+    final averageGap = gapCount == 0 ? null : totalGapMilliseconds / gapCount;
+    final weightedAmount = averageGap == null
+        ? null
+        : feeds
+            .where((feed) => feed.amount > 0 && !feed.time.isAfter(now))
+            .fold<double>(0, (sum, feed) {
+            final age = now.difference(feed.time).inMilliseconds;
+            return sum + feed.amount * math.max(0.0, 1 - age / averageGap);
+          });
+    final progress = weightedAmount == null || averageAmount == null
+        ? null
+        : weightedAmount / averageAmount;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        _Panel(
+          color: palette.lavender,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Semantics(
+                header: true,
+                child: const Text('Current estimate', style: _section),
+              ),
+              if (progress == null)
+                Text(
+                  'To show an estimate, Melk needs at least two feeds logged at different times in the seven days before today.',
+                  style: TextStyle(color: palette.muted),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final percent = (progress * 100).floor();
+                    const percentFontSize = 56.0;
+                    final textScaler = MediaQuery.textScalerOf(context);
+                    final percentWidth = '$percent%'.length *
+                        textScaler.scale(percentFontSize) *
+                        .7;
+                    const gap = 16.0;
+                    final gaugeSize =
+                        (constraints.maxWidth - gap - percentWidth)
+                            .clamp(52.0, 124.0);
+                    final gauge = ExcludeSemantics(
+                      child: SizedBox.square(
+                        dimension: gaugeSize,
+                        child: _IntakeLevel(
+                          progress: progress.clamp(0.0, 1.0),
+                          palette: palette,
+                        ),
+                      ),
+                    );
+                    final summary = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        Text(
+                          '$percent%',
+                          semanticsLabel: '$percent percent of an average feed',
+                          style: _section.copyWith(
+                            fontSize: percentFontSize,
+                            height: 1,
+                            letterSpacing: -1.5,
+                            color: palette.accent,
+                          ),
+                        ),
+                        Text(
+                          'of an average feed',
+                          style: _strong.copyWith(color: palette.muted),
+                        ),
+                      ],
+                    );
+                    if (constraints.maxWidth < 52 + gap + percentWidth) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [Center(child: gauge), summary],
+                      );
+                    }
+                    return Row(
+                      spacing: gap,
+                      children: [gauge, Expanded(child: summary)],
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+        if (weightedAmount != null && averageAmount != null)
+          for (final (label, amount, color) in [
+            ('Estimated milk', weightedAmount.round(), palette.mint),
+            (
+              'To reach one average feed',
+              math.max(0, averageAmount - weightedAmount).ceil(),
+              palette.blush,
+            ),
+          ])
+            _Panel(
+              color: color,
+              padding: const EdgeInsets.all(20),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  Text(label, style: _strong),
+                  Text('$amount mL', style: _section.copyWith(fontSize: 26)),
+                ],
+              ),
+            ),
+        if (averageAmount != null && averageGap != null)
+          _Panel(
+            color: palette.oat,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Semantics(
+                  header: true,
+                  child: const Text('Feeding averages', style: _section),
+                ),
+                Text(
+                  'Seven days before today',
+                  style: TextStyle(color: palette.muted),
+                ),
+                for (final (label, value) in [
+                  ('Average feed', '${averageAmount.round()} mL'),
+                  (
+                    'Time between feeds',
+                    '${(averageGap / Duration.millisecondsPerMinute).round()} min',
+                  ),
+                ])
+                  _Panel(
+                    color: palette.surface,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        Text(label, style: TextStyle(color: palette.muted)),
+                        Text(value, style: _strong),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            'The estimate decreases as time passes after a feed. Use it as a tracking aid. Babies’ feeding needs vary.',
+            style: TextStyle(color: palette.muted),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _intakeCard(BuildContext context, int total, _Palette palette) {
     final goal = this.goal;
     final hours = this.hours;
+    Widget card(Widget details, {bool reached = false}) => _Panel(
+          color: palette.lavender,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                hint: 'Opens the feed goal editor',
+                child: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: settings,
+                  child: DefaultTextStyle(
+                    style: DefaultTextStyle.of(context).style,
+                    child: details,
+                  ),
+                ),
+              ),
+              if (reached) ...[
+                const SizedBox(height: 12),
+                _PrimaryAction(
+                  label: 'Stomach analysis',
+                  onPressed: _showStomachLoad,
+                ),
+              ],
+            ],
+          ),
+        );
+
     final heading = Row(
       children: [
         Expanded(
@@ -490,10 +738,8 @@ class _DashboardState extends State<Dashboard> {
       ],
     );
     if (goal == null || hours == null) {
-      return _Panel(
-        color: palette.lavender,
-        padding: const EdgeInsets.all(20),
-        child: Column(
+      return card(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             heading,
@@ -507,23 +753,16 @@ class _DashboardState extends State<Dashboard> {
       );
     }
 
-    final window = Duration(seconds: (hours * 3600).round());
-    final cutoff = now.subtract(window);
-    final total = feeds
-        .where((feed) => feed.time.isAfter(cutoff) && !feed.time.isAfter(now))
-        .fold(0, (sum, feed) => sum + feed.amount);
     final remaining = math.max(0, goal - total);
     final progress = total / goal;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final percent = (progress * 100).round();
-    final hoursLabel =
-        hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
-    final durationLabel = '$hoursLabel ${hours == 1 ? 'hour' : 'hours'}';
+    final percent = total < goal
+        ? math.min(99, (progress * 100).round())
+        : (progress * 100).round();
+    final durationLabel = _hoursLabel(hours);
 
-    return _Panel(
-      color: palette.lavender,
-      padding: const EdgeInsets.all(20),
-      child: Column(
+    return card(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           heading,
@@ -593,6 +832,7 @@ class _DashboardState extends State<Dashboard> {
           ],
         ],
       ),
+      reached: total >= goal,
     );
   }
 
@@ -1075,7 +1315,8 @@ class _Palette {
   final bool dark;
   Color get surface => dark ? const Color(0xff32273d) : const Color(0xffffffff);
   Color get mint => dark ? const Color(0xff30433d) : const Color(0xffdcf3e7);
-  Color get lavender => dark ? const Color(0xff3f3254) : const Color(0xffeee3ff);
+  Color get lavender =>
+      dark ? const Color(0xff3f3254) : const Color(0xffeee3ff);
   Color get oat => dark ? const Color(0xff4b3c32) : const Color(0xfffff0c9);
   Color get blush => dark ? const Color(0xff4c3246) : const Color(0xffffe3ef);
   Color get muted => dark ? const Color(0xffe1d3eb) : const Color(0xff594a66);
@@ -1090,6 +1331,160 @@ class _Palette {
     }
     return Color.lerp(mint, rose, (fractionOfGoal - 1).clamp(0.0, 1.0))!;
   }
+}
+
+class _IntakeLevel extends StatefulWidget {
+  const _IntakeLevel({
+    required this.progress,
+    required this.palette,
+  });
+
+  static const size = 176.0;
+
+  final double progress;
+  final _Palette palette;
+
+  @override
+  State<_IntakeLevel> createState() => _IntakeLevelState();
+}
+
+class _IntakeLevelState extends State<_IntakeLevel>
+    with TickerProviderStateMixin {
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+  late final _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
+  late final _animation = Listenable.merge([_motion, _wave]);
+  late var _level = Tween(begin: 0.0, end: widget.progress);
+  bool _reduceMotion = false;
+
+  double get _visibleLevel =>
+      _level.transform(Curves.easeInOutCubic.transform(_motion.value));
+
+  @override
+  void initState() {
+    super.initState();
+    _motion.addStatusListener(_updateWave);
+    if (widget.progress > 0) _motion.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) _motion.value = 1;
+    _updateWave(_motion.status);
+  }
+
+  @override
+  void didUpdateWidget(covariant _IntakeLevel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.progress == widget.progress) return;
+    _level = Tween(begin: _visibleLevel, end: widget.progress);
+    if (_reduceMotion) {
+      _motion.value = 1;
+    } else {
+      _motion.forward(from: 0);
+    }
+  }
+
+  void _updateWave(AnimationStatus status) {
+    final showsSurface = widget.progress > 0 && widget.progress < 1;
+    if (!_reduceMotion && (showsSurface || status == AnimationStatus.forward)) {
+      if (!_wave.isAnimating) _wave.repeat();
+    } else {
+      _wave.stop();
+      _wave.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: _IntakeLevel.size,
+        child: AnimatedBuilder(
+          animation: _animation,
+          builder: (context, child) => CustomPaint(
+            painter: _MilkLevelPainter(
+              _visibleLevel,
+              _wave.value * 2 * math.pi,
+              widget.palette.dark,
+            ),
+          ),
+        ),
+      );
+}
+
+class _MilkLevelPainter extends CustomPainter {
+  const _MilkLevelPainter(this.level, this.phase, this.dark);
+
+  final double level;
+  final double phase;
+  final bool dark;
+
+  // The outline includes the inlet, rounded stomach body, and curved outlet.
+  static final _stomach = Path()
+    ..moveTo(50, 7)
+    ..lineTo(66, 7)
+    ..cubicTo(65, 21, 67, 31, 73, 34)
+    ..cubicTo(82, 25, 97, 25, 109, 34)
+    ..cubicTo(129, 49, 127, 76, 111, 97)
+    ..cubicTo(96, 116, 75, 124, 53, 117)
+    ..cubicTo(33, 111, 30, 99, 19, 102)
+    ..cubicTo(16, 103, 14, 107, 14, 111)
+    ..lineTo(5, 107)
+    ..cubicTo(5, 93, 15, 85, 28, 86)
+    ..cubicTo(40, 87, 44, 92, 53, 85)
+    ..cubicTo(65, 75, 68, 60, 60, 47)
+    ..cubicTo(52, 35, 48, 24, 50, 7)
+    ..close();
+  static final _bounds = _stomach.getBounds();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 132, size.height / 132);
+    canvas.drawPath(
+      _stomach,
+      Paint()..color = dark ? const Color(0xffa54452) : const Color(0xffeb8b91),
+    );
+
+    if (level > 0) {
+      final top = _bounds.bottom - _bounds.height * level;
+      final wave =
+          math.min(10.0, math.min(top - _bounds.top, _bounds.bottom - top));
+      final tilt = wave * .45 * math.sin(phase);
+      final curl = wave * (1 + .25 * math.cos(phase));
+      final milk = Path()
+        ..moveTo(0, top + tilt)
+        ..cubicTo(44, top - curl, 88, top + curl, 132, top - tilt)
+        ..lineTo(132, 132)
+        ..lineTo(0, 132)
+        ..close();
+      canvas.save();
+      canvas.clipPath(_stomach);
+      canvas.drawPath(milk, Paint()..color = CupertinoColors.white);
+      canvas.restore();
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_MilkLevelPainter oldDelegate) =>
+      level != oldDelegate.level ||
+      phase != oldDelegate.phase ||
+      dark != oldDelegate.dark;
 }
 
 class _Panel extends StatelessWidget {
