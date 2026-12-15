@@ -562,7 +562,8 @@ void main() {
     });
   }
 
-  testWidgets('shows the stomach estimate and remaining amount',
+  testWidgets(
+      'uses median feed volume and time to estimate the remaining amount',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
     tester.platformDispatcher.textScaleFactorTestValue = 1.8;
@@ -582,6 +583,8 @@ void main() {
         Feed(now.subtract(const Duration(hours: 1)), 80).toJson(),
         Feed(DateTime(now.year, now.month, now.day - 2), 100).toJson(),
         Feed(DateTime(now.year, now.month, now.day - 3), 100).toJson(),
+        Feed(DateTime(now.year, now.month, now.day - 4), 100).toJson(),
+        Feed(DateTime(now.year, now.month, now.day - 6), 180).toJson(),
       ]),
     });
 
@@ -597,10 +600,10 @@ void main() {
     await tester.scrollUntilVisible(find.text('77 mL'), 100);
     expect(find.text('Estimated milk'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('24 mL'), 100);
-    expect(find.text('To reach one average feed'), findsOneWidget);
+    expect(find.text('To reach one typical feed'), findsOneWidget);
     expect(find.text('Logged milk'), findsNothing);
     await tester.scrollUntilVisible(find.text('1440 min'), 120);
-    expect(find.text('Feeding averages'), findsOneWidget);
+    expect(find.text('Feeding patterns'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

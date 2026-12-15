@@ -501,6 +501,12 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
+  double? _median(Iterable<int> values) {
+    final sorted = values.toList()..sort();
+    if (sorted.isEmpty) return null;
+    return (sorted[(sorted.length - 1) ~/ 2] + sorted[sorted.length ~/ 2]) / 2;
+  }
+
   Widget _stomachLoadContent(DateTime now, _Palette palette) {
     final today = DateTime(now.year, now.month, now.day);
     final baselineStart = DateTime(now.year, now.month, now.day - 7);
@@ -511,37 +517,31 @@ class _DashboardState extends State<Dashboard> {
             feed.time.isBefore(today))
         .toList()
       ..sort((a, b) => a.time.compareTo(b.time));
-    final averageAmount = baselineFeeds.isEmpty
-        ? null
-        : baselineFeeds.fold<int>(0, (sum, feed) => sum + feed.amount) /
-            baselineFeeds.length;
-    var gapCount = 0;
-    var totalGapMilliseconds = 0;
+    final medianAmount = _median(baselineFeeds.map((feed) => feed.amount));
+    final gaps = <int>[];
     for (var i = 1; i < baselineFeeds.length; i++) {
       final gap = baselineFeeds[i]
           .time
           .difference(baselineFeeds[i - 1].time)
           .inMilliseconds;
-      if (gap <= 0) continue;
-      gapCount++;
-      totalGapMilliseconds += gap;
+      if (gap > 0) gaps.add(gap);
     }
-    final averageGap = gapCount == 0 ? null : totalGapMilliseconds / gapCount;
-    final weightedAmount = averageGap == null
+    final medianGap = _median(gaps);
+    final weightedAmount = medianGap == null
         ? null
         : feeds
             .where((feed) => feed.amount > 0 && !feed.time.isAfter(now))
             .fold<double>(0, (sum, feed) {
             final age = now.difference(feed.time).inMilliseconds;
-            return sum + feed.amount * math.max(0.0, 1 - age / averageGap);
+            return sum + feed.amount * math.max(0.0, 1 - age / medianGap);
           });
-    final progress = weightedAmount == null || averageAmount == null
+    final progress = weightedAmount == null || medianAmount == null
         ? null
-        : weightedAmount / averageAmount;
+        : weightedAmount / medianAmount;
 
-    final remaining = weightedAmount == null || averageAmount == null
+    final remaining = weightedAmount == null || medianAmount == null
         ? null
-        : math.max(0, averageAmount - weightedAmount).ceil();
+        : math.max(0, medianAmount - weightedAmount).ceil();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -591,7 +591,7 @@ class _DashboardState extends State<Dashboard> {
                       children: [
                         Text(
                           '$percent%',
-                          semanticsLabel: '$percent percent of an average feed',
+                          semanticsLabel: '$percent percent of a typical feed',
                           style: _section.copyWith(
                             fontSize: percentFontSize,
                             height: 1,
@@ -600,7 +600,7 @@ class _DashboardState extends State<Dashboard> {
                           ),
                         ),
                         Text(
-                          'of an average feed',
+                          'of a typical feed',
                           style: _strong.copyWith(color: palette.muted),
                         ),
                       ],
@@ -625,12 +625,12 @@ class _DashboardState extends State<Dashboard> {
           for (final (label, amount, color, detail) in [
             ('Estimated milk', weightedAmount.round(), palette.mint, null),
             (
-              'To reach one average feed',
+              'To reach one typical feed',
               remaining,
               palette.peach,
               remaining > 0
-                  ? 'If your baby is still hungry, about $remaining mL more would bring the estimate to one average feed.'
-                  : 'The estimate has already reached one average feed.',
+                  ? 'If your baby is still hungry, about $remaining mL more would bring the estimate to one typical feed.'
+                  : 'The estimate has already reached one typical feed.',
             ),
           ])
             _Panel(
@@ -649,7 +649,7 @@ class _DashboardState extends State<Dashboard> {
                 ],
               ),
             ),
-        if (averageAmount != null && averageGap != null)
+        if (medianAmount != null && medianGap != null)
           _Panel(
             color: palette.gold,
             padding: const EdgeInsets.all(20),
@@ -659,17 +659,17 @@ class _DashboardState extends State<Dashboard> {
               children: [
                 Semantics(
                   header: true,
-                  child: const Text('Feeding averages', style: _section),
+                  child: const Text('Feeding patterns', style: _section),
                 ),
                 Text(
                   'Seven days before today',
                   style: TextStyle(color: palette.muted),
                 ),
                 for (final (label, value) in [
-                  ('Average feed', '${averageAmount.round()} mL'),
+                  ('Median feed amount', '${medianAmount.round()} mL'),
                   (
-                    'Time between feeds',
-                    '${(averageGap / Duration.millisecondsPerMinute).round()} min',
+                    'Median time between feeds',
+                    '${(medianGap / Duration.millisecondsPerMinute).round()} min',
                   ),
                 ])
                   _Panel(
