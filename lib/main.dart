@@ -44,12 +44,12 @@ class Melk extends StatelessWidget {
           ),
         ),
         primaryColor: CupertinoDynamicColor.withBrightness(
-          color: Color(0xff634972),
-          darkColor: Color(0xffddc4ef),
+          color: Color(0xff64438a),
+          darkColor: Color(0xffe1c8ff),
         ),
         scaffoldBackgroundColor: CupertinoDynamicColor.withBrightness(
-          color: Color(0xfffff7ef),
-          darkColor: Color(0xff211c27),
+          color: Color(0xfffff8fc),
+          darkColor: Color(0xff251d30),
         ),
       ),
       home: const Dashboard(),
@@ -372,13 +372,30 @@ class _DashboardState extends State<Dashboard> {
                       final history = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text('Feeding history', style: _section),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Semantics(
+                                  header: true,
+                                  child: const Text('Feeding history',
+                                      style: _section),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              SvgPicture.asset(
+                                'web/art/pip.svg',
+                                width: 36,
+                                height: 36,
+                                excludeFromSemantics: true,
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 16),
                           _LogFeedAction(onPressed: addFeed),
                           const SizedBox(height: 12),
                           if (recentFeeds.isEmpty)
                             _Panel(
-                                color: palette.blue,
+                                color: palette.lavender,
                                 child: const Text(
                                     'No feeds logged in the last 24 hours',
                                     textAlign: TextAlign.center)),
@@ -396,45 +413,43 @@ class _DashboardState extends State<Dashboard> {
                           ],
                         ],
                       );
-                      final intakeCard = ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              hint: 'Opens feed settings',
-                              child: CupertinoButton(
-                                padding: EdgeInsets.zero,
-                                onPressed: settings,
-                                child: DefaultTextStyle(
-                                  style: DefaultTextStyle.of(context).style,
-                                  child: _intakeCard(now, palette),
-                                ),
+                      final intakeCard = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(
+                            hint: 'Opens the feed goal editor',
+                            child: CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              onPressed: settings,
+                              child: DefaultTextStyle(
+                                style: DefaultTextStyle.of(context).style,
+                                child: _intakeCard(context, now, palette),
                               ),
                             ),
-                            ColoredBox(
-                              color: palette.peach,
-                              child: CupertinoButton(
-                                padding: const EdgeInsets.all(20),
-                                onPressed: _showDailyStats,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: DefaultTextStyle(
-                                        style:
-                                            DefaultTextStyle.of(context).style,
-                                        child: const Text('Daily stats',
-                                            style: _section),
-                                      ),
+                          ),
+                          const SizedBox(height: 12),
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: _showDailyStats,
+                            child: _Panel(
+                              color: palette.blush,
+                              padding: const EdgeInsets.all(20),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: DefaultTextStyle(
+                                      style: DefaultTextStyle.of(context).style,
+                                      child: const Text('Daily stats',
+                                          style: _section),
                                     ),
-                                    Icon(CupertinoIcons.chevron_right,
-                                        size: 16, color: palette.muted),
-                                  ],
-                                ),
+                                  ),
+                                  Icon(CupertinoIcons.chevron_right,
+                                      size: 16, color: palette.muted),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       );
                       return constraints.maxWidth >= 720
                           ? Row(
@@ -459,16 +474,15 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget _intakeCard(DateTime now, _Palette palette) {
+  Widget _intakeCard(BuildContext context, DateTime now, _Palette palette) {
     final goal = this.goal;
     final hours = this.hours;
-    final estimateCaption = TextStyle(fontSize: 14, color: palette.muted);
     final heading = Row(
       children: [
         Expanded(
           child: Semantics(
             header: true,
-            child: const Text('Feed estimate', style: _section),
+            child: const Text('Feed goal', style: _section),
           ),
         ),
         const SizedBox(width: 12),
@@ -476,19 +490,19 @@ class _DashboardState extends State<Dashboard> {
       ],
     );
     if (goal == null || hours == null) {
-      return ColoredBox(
-        color: palette.mint,
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              heading,
-              const SizedBox(height: 8),
-              const Text(
-                  'Set your usual feed amount and expected duration to see an estimate.'),
-            ],
-          ),
+      return _Panel(
+        color: palette.lavender,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            heading,
+            const SizedBox(height: 8),
+            Text(
+              'Set a feed goal and time window to track your progress.',
+              style: TextStyle(color: palette.muted),
+            ),
+          ],
         ),
       );
     }
@@ -500,86 +514,83 @@ class _DashboardState extends State<Dashboard> {
         .fold(0, (sum, feed) => sum + feed.amount);
     final remaining = math.max(0, goal - total);
     final progress = total / goal;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final percent = (progress * 100).round();
     final hoursLabel =
         hours == hours.roundToDouble() ? '${hours.round()}' : '$hours';
     final durationLabel = '$hoursLabel ${hours == 1 ? 'hour' : 'hours'}';
 
-    const estimateRowPadding =
-        EdgeInsets.symmetric(horizontal: 20, vertical: 14);
-    return ColoredBox(
-      color: palette.mint,
+    return _Panel(
+      color: palette.lavender,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                heading,
-                const SizedBox(height: 8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const gap = 16.0;
-                    final detailsWidth =
-                        MediaQuery.textScalerOf(context).scale(120);
-                    final stacked = constraints.maxWidth <
-                        _IntakeLevel.size + gap + detailsWidth;
-                    return Flex(
-                      direction: stacked ? Axis.vertical : Axis.horizontal,
-                      spacing: gap,
-                      children: [
-                        _IntakeLevel(
-                          progress: progress.clamp(0.0, 1.0),
-                          palette: palette,
-                        ),
-                        Flexible(
-                          flex: stacked ? 0 : 1,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                '$percent%',
-                                style: _section.copyWith(
-                                  fontSize: 40,
-                                  letterSpacing: -1,
-                                  color: palette.accent,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '$remaining ml to full tank',
-                                style: _strong,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+          heading,
+          const SizedBox(height: 12),
+          Text(
+            '$percent%',
+            semanticsLabel: '$percent percent of feed goal',
+            style: _section.copyWith(
+              fontSize: 46,
+              letterSpacing: -1.5,
+              color: palette.accent,
             ),
           ),
-          Container(
-            padding: estimateRowPadding,
-            color: palette.blue,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$total ml logged in the last $durationLabel',
-                  style: _strong,
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: SizedBox(
+              height: 10,
+              child: ColoredBox(
+                color: palette.accent.withValues(alpha: .22),
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(reducedMotion),
+                  tween: Tween(
+                    begin: reducedMotion ? null : 0.0,
+                    end: progress.clamp(0.0, 1.0),
+                  ),
+                  duration: reducedMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 400),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, fill, child) => FractionallySizedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: fill,
+                    child: child,
+                  ),
+                  child: ColoredBox(color: palette.accent),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'The percentage compares milk logged in this time window with one usual feed. Babies’ needs vary.',
-                  style: estimateCaption,
-                ),
-              ],
+              ),
             ),
           ),
+          const SizedBox(height: 16),
+          for (final (index, (label, amount, color)) in [
+            ('Logged in the last $durationLabel', total, palette.surface),
+            ('Remaining', remaining, palette.mint),
+          ].indexed) ...[
+            if (index > 0) const SizedBox(height: 6),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Text(label, style: TextStyle(color: palette.muted)),
+                    Text('$amount ml', style: _strong.copyWith(fontSize: 18)),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -648,7 +659,7 @@ class _DashboardState extends State<Dashboard> {
       onPressed: () => _showBottleInfo(feed),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: reusedBottle ? palette.gold : palette.mint,
+          color: reusedBottle ? palette.oat : palette.mint,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -681,7 +692,7 @@ class _DashboardState extends State<Dashboard> {
       onPressed: () => _showBottleInfo(feed),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: palette.blue,
+          color: palette.lavender,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -819,7 +830,7 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
 bool _isDismissSwipe(double offset, double? velocity) =>
     offset >= 72 || (offset >= 16 && (velocity ?? 0) > 500);
 
-const _deleteRed = Color(0xffb72d43);
+const _deleteRed = Color(0xffa6384b);
 
 class _SwipeToDelete extends StatefulWidget {
   const _SwipeToDelete(
@@ -1062,177 +1073,23 @@ class _Palette {
       : dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
 
   final bool dark;
-  Color get surface => dark ? const Color(0xff302837) : const Color(0xfffffcf8);
-  Color get mint => dark ? const Color(0xff293f38) : const Color(0xffdcf3e6);
-  Color get blue => dark ? const Color(0xff303652) : const Color(0xffe9edff);
-  Color get gold => dark ? const Color(0xff4c4028) : const Color(0xfff5e9bd);
-  Color get peach => dark ? const Color(0xff563b39) : const Color(0xffffe5da);
-  Color get muted => dark ? const Color(0xffdbcfde) : const Color(0xff5f5265);
-  Color get accent => dark ? const Color(0xffddc4ef) : const Color(0xff634972);
+  Color get surface => dark ? const Color(0xff32273d) : const Color(0xffffffff);
+  Color get mint => dark ? const Color(0xff30433d) : const Color(0xffdcf3e7);
+  Color get lavender => dark ? const Color(0xff3f3254) : const Color(0xffeee3ff);
+  Color get oat => dark ? const Color(0xff4b3c32) : const Color(0xfffff0c9);
+  Color get blush => dark ? const Color(0xff4c3246) : const Color(0xffffe3ef);
+  Color get muted => dark ? const Color(0xffe1d3eb) : const Color(0xff594a66);
+  Color get accent => dark ? const Color(0xffe1c8ff) : const Color(0xff64438a);
   Color get onAccent =>
-      dark ? const Color(0xff211c27) : const Color(0xffffffff);
+      dark ? const Color(0xff251d30) : const Color(0xffffffff);
 
   Color feedAmount(double fractionOfGoal) {
-    final red = dark ? const Color(0xff713441) : const Color(0xffffc3ca);
+    final rose = dark ? const Color(0xff53354a) : const Color(0xfff9dce9);
     if (fractionOfGoal <= 1) {
       return Color.lerp(surface, mint, fractionOfGoal.clamp(.2, 1.0))!;
     }
-    return Color.lerp(mint, red, (fractionOfGoal - 1).clamp(0.0, 1.0))!;
+    return Color.lerp(mint, rose, (fractionOfGoal - 1).clamp(0.0, 1.0))!;
   }
-}
-
-class _IntakeLevel extends StatefulWidget {
-  const _IntakeLevel({
-    required this.progress,
-    required this.palette,
-  });
-
-  static const size = 132.0;
-
-  final double progress;
-  final _Palette palette;
-
-  @override
-  State<_IntakeLevel> createState() => _IntakeLevelState();
-}
-
-class _IntakeLevelState extends State<_IntakeLevel>
-    with TickerProviderStateMixin {
-  late final _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  );
-  late final _wave = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 6),
-  );
-  late final _animation = Listenable.merge([_motion, _wave]);
-  late var _level = Tween(begin: 0.0, end: widget.progress);
-  bool _reduceMotion = false;
-
-  double get _visibleLevel =>
-      _level.transform(Curves.easeInOutCubic.transform(_motion.value));
-
-  @override
-  void initState() {
-    super.initState();
-    _motion.addStatusListener(_updateWave);
-    if (widget.progress > 0) _motion.forward();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (_reduceMotion) _motion.value = 1;
-    _updateWave(_motion.status);
-  }
-
-  @override
-  void didUpdateWidget(covariant _IntakeLevel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.progress == widget.progress) return;
-    _level = Tween(begin: _visibleLevel, end: widget.progress);
-    if (_reduceMotion) {
-      _motion.value = 1;
-    } else {
-      _motion.forward(from: 0);
-    }
-  }
-
-  void _updateWave(AnimationStatus status) {
-    final showsSurface = widget.progress > 0 && widget.progress < 1;
-    if (!_reduceMotion && (showsSurface || status == AnimationStatus.forward)) {
-      if (!_wave.isAnimating) _wave.repeat();
-    } else {
-      _wave.stop();
-      _wave.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    _wave.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-        dimension: _IntakeLevel.size,
-        child: AnimatedBuilder(
-          animation: _animation,
-          builder: (context, child) => CustomPaint(
-            painter: _MilkLevelPainter(
-              _visibleLevel,
-              _wave.value * 2 * math.pi,
-              widget.palette.dark,
-            ),
-          ),
-        ),
-      );
-}
-
-class _MilkLevelPainter extends CustomPainter {
-  const _MilkLevelPainter(this.level, this.phase, this.dark);
-
-  final double level;
-  final double phase;
-  final bool dark;
-
-  // The outline includes the inlet, rounded stomach body, and curved outlet.
-  static final _stomach = Path()
-    ..moveTo(50, 7)
-    ..lineTo(66, 7)
-    ..cubicTo(65, 21, 67, 31, 73, 34)
-    ..cubicTo(82, 25, 97, 25, 109, 34)
-    ..cubicTo(129, 49, 127, 76, 111, 97)
-    ..cubicTo(96, 116, 75, 124, 53, 117)
-    ..cubicTo(33, 111, 30, 99, 19, 102)
-    ..cubicTo(16, 103, 14, 107, 14, 111)
-    ..lineTo(5, 107)
-    ..cubicTo(5, 93, 15, 85, 28, 86)
-    ..cubicTo(40, 87, 44, 92, 53, 85)
-    ..cubicTo(65, 75, 68, 60, 60, 47)
-    ..cubicTo(52, 35, 48, 24, 50, 7)
-    ..close();
-  static final _bounds = _stomach.getBounds();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 132, size.height / 132);
-    canvas.drawPath(
-      _stomach,
-      Paint()..color = dark ? const Color(0xffa54452) : const Color(0xffeb8b91),
-    );
-
-    if (level > 0) {
-      final top = _bounds.bottom - _bounds.height * level;
-      final wave =
-          math.min(10.0, math.min(top - _bounds.top, _bounds.bottom - top));
-      final tilt = wave * .45 * math.sin(phase);
-      final curl = wave * (1 + .25 * math.cos(phase));
-      final milk = Path()
-        ..moveTo(0, top + tilt)
-        ..cubicTo(44, top - curl, 88, top + curl, 132, top - tilt)
-        ..lineTo(132, 132)
-        ..lineTo(0, 132)
-        ..close();
-      canvas.save();
-      canvas.clipPath(_stomach);
-      canvas.drawPath(milk, Paint()..color = CupertinoColors.white);
-      canvas.restore();
-    }
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_MilkLevelPainter oldDelegate) =>
-      level != oldDelegate.level ||
-      phase != oldDelegate.phase ||
-      dark != oldDelegate.dark;
 }
 
 class _Panel extends StatelessWidget {
@@ -1284,7 +1141,7 @@ class _DailyFeedingStats extends StatelessWidget {
           if (index == 0) return summary;
           if (days.isEmpty) {
             return _Panel(
-              color: palette.blue,
+              color: palette.lavender,
               child: const Text('No feeds logged yet',
                   textAlign: TextAlign.center),
             );
@@ -1304,7 +1161,7 @@ class _DailyFeedingStats extends StatelessWidget {
                       : '$date, ${day.year}';
           final title = day.year == today.year ? date : '$date, ${day.year}';
           return _Panel(
-            color: palette.peach,
+            color: palette.blush,
             padding: EdgeInsets.zero,
             child: CupertinoButton(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -1382,7 +1239,7 @@ class _DailyFeedItems extends StatelessWidget {
         itemBuilder: (context, index) {
           final feed = feeds[index];
           return _Panel(
-            color: palette.peach,
+            color: palette.blush,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: OverflowBar(
               alignment: MainAxisAlignment.spaceBetween,
@@ -1417,7 +1274,7 @@ class _SevenDayAverage extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = _Palette(context);
     return _Panel(
-      color: palette.blue,
+      color: palette.lavender,
       padding: const EdgeInsets.all(20),
       child: MergeSemantics(
         child: Column(
@@ -2032,7 +1889,7 @@ class _FeedEditorState extends State<_FeedEditor> {
           width: 52,
           height: 25,
           decoration: BoxDecoration(
-            color: palette.peach,
+            color: palette.blush,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           ),
         ),
@@ -2094,7 +1951,7 @@ class _FeedEditorState extends State<_FeedEditor> {
                     height: height,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: palette.blue,
+                      color: palette.lavender,
                       borderRadius: BorderRadius.circular(36),
                     ),
                     foregroundDecoration: _volumeFocused
@@ -2242,7 +2099,7 @@ class _FeedEditorState extends State<_FeedEditor> {
             child: Row(children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: palette.peach,
+                  color: palette.blush,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Padding(
@@ -2322,8 +2179,8 @@ class _FeedEditorState extends State<_FeedEditor> {
     return CupertinoButton(
       minimumSize: const Size(48, 48),
       padding: const EdgeInsets.all(12),
-      color: palette.blue,
-      disabledColor: palette.blue.withValues(alpha: .45),
+      color: palette.lavender,
+      disabledColor: palette.lavender.withValues(alpha: .45),
       borderRadius: BorderRadius.circular(14),
       onPressed: enabled ? () => changeAmount(amount + delta) : null,
       child: Icon(
@@ -2387,7 +2244,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
   Widget build(BuildContext context) {
     final palette = _Palette(context);
     return _FullPage(
-      title: 'Settings',
+      title: 'Edit feed goal',
       save: save,
       bottomAction: true,
       child: ListView(
@@ -2404,10 +2261,10 @@ class _SettingsEditorState extends State<_SettingsEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Usual feed', style: _section),
+                const Text('Goal details', style: _section),
                 const SizedBox(height: 8),
                 const Text(
-                    'Set how much your baby usually drinks in one feed and how long you expect it to last.'),
+                    'Enter your milk goal in ml. If you set the time window to 3 hours, the app counts only milk logged in the last 3 hours.'),
                 const SizedBox(height: 18),
                 LayoutBuilder(builder: (context, constraints) {
                   final fieldWidth = constraints.maxWidth >= 280
@@ -2419,10 +2276,10 @@ class _SettingsEditorState extends State<_SettingsEditor> {
                     children: [
                       SizedBox(
                           width: fieldWidth,
-                          child: _field('Amount per feed', 'ml', goal)),
+                          child: _field('Goal amount', 'ml', goal)),
                       SizedBox(
                           width: fieldWidth,
-                          child: _field('Expected to last', 'hours', hours,
+                          child: _field('Time window', 'hours', hours,
                               decimal: true)),
                     ],
                   );
@@ -2437,7 +2294,7 @@ class _SettingsEditorState extends State<_SettingsEditor> {
               child: _Panel(
                 color: palette.surface,
                 child: const Text(
-                  'Use a whole number for the milk amount. The expected duration can include decimals. All values must be positive and at most 100,000.',
+                  'Use a whole number for the goal amount. The time window can include decimals. All values must be positive and at most 100,000.',
                 ),
               ),
             ),

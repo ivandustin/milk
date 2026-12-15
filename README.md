@@ -8,8 +8,8 @@ Feeding history and settings stay in the browser you use. Clearing site data rem
 
 ## How tracking works
 
-- **Logged total** shows how much milk you recorded over the time window you set for one usual feed.
-- **Feed estimate** adds up milk logged within your configured duration. The dashboard shows that total as a percentage of one usual feed and how many millilitres short of that amount it is. Use it as a tracking aid. Babies’ needs vary.
+- **Logged total** shows how much milk you recorded within your chosen time window.
+- **Feed goal** tracks milk logged within your chosen time window. Choose the milk volume you want to track toward. The dashboard shows the percentage reached and how many millilitres remain. Use it as a tracking aid. Babies’ needs vary.
 - **Bottle timer** appears on reused feed entries for the most recently started bottle. It shows elapsed time since the bottle’s first recorded use. It cannot determine whether the milk is safe to use.
 
 ## Install Melk

@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    final settings = find.text('Estimated milk remaining');
+    final settings = find.text('Feed goal');
     await tester.ensureVisible(settings);
     await tester.tap(settings);
     await tester.pumpAndSettle();
@@ -438,7 +438,7 @@ void main() {
     expect(
         tester.getTopLeft(heading).dy,
         greaterThan(
-            tester.getBottomLeft(find.text('Estimated milk remaining')).dy));
+            tester.getBottomLeft(find.text('Feed goal')).dy));
     expect(find.text('105 ml'), findsNothing);
     expect(find.text('115 ml'), findsNothing);
     expect(find.text('7-day average'), findsNothing);
@@ -502,9 +502,8 @@ void main() {
     expect(heading, findsOneWidget);
   });
 
-  testWidgets('shows estimated remaining milk separately from logged milk',
+  testWidgets('shows the amount left to reach the feed goal separately from logged milk',
       (tester) async {
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final time = DateTime.now().subtract(const Duration(hours: 1));
     SharedPreferences.setMockInitialValues({
       'goal': 150,
@@ -515,11 +514,6 @@ void main() {
     await tester.pumpWidget(const Melk());
     await tester.pump();
     await tester.pump(const Duration(seconds: 12));
-    expect(tester.binding.hasScheduledFrame, isTrue);
-
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
 
     expect(find.text('80%'), findsOneWidget);
@@ -527,8 +521,10 @@ void main() {
     expect(find.text('Last feed 1h 0m ago'), findsNothing);
     expect(find.text('Usual feed amount'), findsNothing);
     expect(find.text('150 ml'), findsNothing);
-    expect(find.text('30 ml to full tank'), findsOneWidget);
-    expect(find.text('120 ml logged in the last 2 hours'), findsOneWidget);
+    expect(find.text('120 ml'), findsNWidgets(2));
+    expect(find.text('30 ml'), findsOneWidget);
+    expect(find.text('Remaining'), findsOneWidget);
+    expect(find.text('Logged in the last 2 hours'), findsOneWidget);
   });
 
   testWidgets('sums only feeds in the configured time window', (tester) async {
@@ -551,24 +547,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('50%'), findsOneWidget);
-    expect(find.text('50 ml to full tank'), findsOneWidget);
-    expect(find.text('50 ml logged in the last 2 hours'), findsOneWidget);
+    expect(find.text('50 ml'), findsNWidgets(2));
+    expect(find.text('Logged in the last 2 hours'), findsOneWidget);
   });
 
   testWidgets(
-      'changes how long a usual feed is expected to last with the settings wheel',
+      'changes the feed goal time window with the settings wheel',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.slider_horizontal_3), findsNothing);
     final setupPrompt = find.text(
-        'Set your usual feed amount and expected duration to see an estimate.');
+        'Set a feed goal and time window to track your progress.');
     expect(setupPrompt, findsOneWidget);
     expect(find.text('0%'), findsNothing);
-    final estimateHeading = find.text('Estimated milk remaining');
-    await tester.ensureVisible(estimateHeading);
-    await tester.tap(estimateHeading);
+    final goalHeading = find.text('Feed goal');
+    await tester.ensureVisible(goalHeading);
+    await tester.tap(goalHeading);
     await tester.pumpAndSettle();
     final fields = find.byType(CupertinoTextField);
     for (final field in [fields.first, fields.last]) {
@@ -671,7 +667,7 @@ void main() {
 
     for (final (entry, content) in [
       (find.bySemanticsLabel('Log a feed'), find.text('Log a feed')),
-      (find.text('Estimated milk remaining'), find.text('Usual feed')),
+      (find.text('Feed goal'), find.text('Edit feed goal')),
     ]) {
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -690,7 +686,7 @@ void main() {
 
     for (final (entry, content) in [
       (find.bySemanticsLabel('Log a feed'), find.text('Log a feed')),
-      (find.text('Estimated milk remaining'), find.text('Usual feed')),
+      (find.text('Feed goal'), find.text('Edit feed goal')),
       (find.text('Daily stats'), find.text('No feeds logged yet')),
     ]) {
       await tester.ensureVisible(entry);
@@ -715,7 +711,7 @@ void main() {
     final close = find.byIcon(CupertinoIcons.xmark);
     for (final entry in [
       find.bySemanticsLabel('Log a feed'),
-      find.text('Estimated milk remaining'),
+      find.text('Feed goal'),
       find.text('Daily stats'),
     ]) {
       await tester.ensureVisible(entry);
