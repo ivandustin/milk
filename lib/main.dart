@@ -2214,7 +2214,10 @@ class _FeedEditorState extends State<_FeedEditor> {
 
   Future<void> pickTime() async {
     final latest = widget.latestTime ?? DateTime.now();
-    var selected = time;
+    final day = widget.initial?.time ?? latest;
+    final start = DateTime(day.year, day.month, day.day);
+    final initial = time.isBefore(start) ? latest : time;
+    var selected = initial;
     final route = _PickerSheetRoute<DateTime>(
       context: context,
       builder: (context) => _PickerSheet(
@@ -2228,7 +2231,9 @@ class _FeedEditorState extends State<_FeedEditor> {
           ),
           Expanded(
               child: CupertinoDatePicker(
-            initialDateTime: time,
+            mode: CupertinoDatePickerMode.time,
+            initialDateTime: initial,
+            minimumDate: start,
             maximumDate: latest,
             onDateTimeChanged: (value) => selected = value,
           )),
@@ -2450,7 +2455,11 @@ class _FeedEditorState extends State<_FeedEditor> {
   Widget build(BuildContext context) {
     final palette = _Palette(context);
     final localizations = CupertinoLocalizations.of(context);
-    final dateLabel = localizations.datePickerMediumDate(time);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final dateLabel = time.isBefore(today)
+        ? localizations.datePickerMediumDate(time)
+        : 'Today';
     final hour = localizations.datePickerHour((time.hour + 11) % 12 + 1);
     final minute = localizations.datePickerMinute(time.minute);
     final period = time.hour < 12

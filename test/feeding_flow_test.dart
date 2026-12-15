@@ -178,6 +178,10 @@ void main() {
     await tester.pumpAndSettle();
     final picker = find.byType(CupertinoDatePicker);
     expect(tester.getSize(picker).height, greaterThan(250));
+    final timePicker = tester.widget<CupertinoDatePicker>(picker);
+    final now = DateTime.now();
+    expect(timePicker.mode, CupertinoDatePickerMode.time);
+    expect(timePicker.minimumDate, DateTime(now.year, now.month, now.day));
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
