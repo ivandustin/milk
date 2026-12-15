@@ -44,12 +44,12 @@ class Melk extends StatelessWidget {
           ),
         ),
         primaryColor: CupertinoDynamicColor.withBrightness(
-          color: Color(0xff64438a),
-          darkColor: Color(0xffe1c8ff),
+          color: Color(0xff634972),
+          darkColor: Color(0xffddc4ef),
         ),
         scaffoldBackgroundColor: CupertinoDynamicColor.withBrightness(
-          color: Color(0xfffff8fc),
-          darkColor: Color(0xff251d30),
+          color: Color(0xfffff7ef),
+          darkColor: Color(0xff211c27),
         ),
       ),
       home: const Dashboard(),
@@ -387,7 +387,7 @@ class _DashboardState extends State<Dashboard> {
                           const SizedBox(height: 12),
                           if (recentFeeds.isEmpty)
                             _Panel(
-                                color: palette.lavender,
+                                color: palette.blue,
                                 child: const Text(
                                     'No feeds logged in the last 24 hours',
                                     textAlign: TextAlign.center)),
@@ -415,7 +415,7 @@ class _DashboardState extends State<Dashboard> {
                             padding: EdgeInsets.zero,
                             onPressed: _showDailyStats,
                             child: _Panel(
-                              color: palette.blush,
+                              color: palette.peach,
                               padding: const EdgeInsets.all(20),
                               child: Row(
                                 children: [
@@ -544,7 +544,7 @@ class _DashboardState extends State<Dashboard> {
       spacing: 16,
       children: [
         _Panel(
-          color: palette.lavender,
+          color: palette.blue,
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -623,7 +623,7 @@ class _DashboardState extends State<Dashboard> {
             (
               'To reach one average feed',
               math.max(0, averageAmount - weightedAmount).ceil(),
-              palette.blush,
+              palette.peach,
             ),
           ])
             _Panel(
@@ -642,7 +642,7 @@ class _DashboardState extends State<Dashboard> {
             ),
         if (averageAmount != null && averageGap != null)
           _Panel(
-            color: palette.oat,
+            color: palette.gold,
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -698,7 +698,7 @@ class _DashboardState extends State<Dashboard> {
     final goal = this.goal;
     final hours = this.hours;
     Widget card(Widget details, {bool reached = false}) => _Panel(
-          color: palette.lavender,
+          color: palette.blue,
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -899,7 +899,7 @@ class _DashboardState extends State<Dashboard> {
       onPressed: () => _showBottleInfo(feed),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: reusedBottle ? palette.oat : palette.mint,
+          color: reusedBottle ? palette.gold : palette.mint,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -932,7 +932,7 @@ class _DashboardState extends State<Dashboard> {
       onPressed: () => _showBottleInfo(feed),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: palette.lavender,
+          color: palette.blue,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -1070,7 +1070,7 @@ class _PickerSheetRoute<T> extends RawDialogRoute<T> {
 bool _isDismissSwipe(double offset, double? velocity) =>
     offset >= 72 || (offset >= 16 && (velocity ?? 0) > 500);
 
-const _deleteRed = Color(0xffa6384b);
+const _deleteRed = Color(0xffb72d43);
 
 class _SwipeToDelete extends StatefulWidget {
   const _SwipeToDelete(
@@ -1313,23 +1313,22 @@ class _Palette {
       : dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
 
   final bool dark;
-  Color get surface => dark ? const Color(0xff32273d) : const Color(0xffffffff);
-  Color get mint => dark ? const Color(0xff30433d) : const Color(0xffdcf3e7);
-  Color get lavender =>
-      dark ? const Color(0xff3f3254) : const Color(0xffeee3ff);
-  Color get oat => dark ? const Color(0xff4b3c32) : const Color(0xfffff0c9);
-  Color get blush => dark ? const Color(0xff4c3246) : const Color(0xffffe3ef);
-  Color get muted => dark ? const Color(0xffe1d3eb) : const Color(0xff594a66);
-  Color get accent => dark ? const Color(0xffe1c8ff) : const Color(0xff64438a);
+  Color get surface => dark ? const Color(0xff302837) : const Color(0xfffffcf8);
+  Color get mint => dark ? const Color(0xff293f38) : const Color(0xffdcf3e6);
+  Color get blue => dark ? const Color(0xff303652) : const Color(0xffe9edff);
+  Color get gold => dark ? const Color(0xff4c4028) : const Color(0xfff5e9bd);
+  Color get peach => dark ? const Color(0xff563b39) : const Color(0xffffe5da);
+  Color get muted => dark ? const Color(0xffdbcfde) : const Color(0xff5f5265);
+  Color get accent => dark ? const Color(0xffddc4ef) : const Color(0xff634972);
   Color get onAccent =>
-      dark ? const Color(0xff251d30) : const Color(0xffffffff);
+      dark ? const Color(0xff211c27) : const Color(0xffffffff);
 
   Color feedAmount(double fractionOfGoal) {
-    final rose = dark ? const Color(0xff53354a) : const Color(0xfff9dce9);
+    final red = dark ? const Color(0xff713441) : const Color(0xffffc3ca);
     if (fractionOfGoal <= 1) {
       return Color.lerp(surface, mint, fractionOfGoal.clamp(.2, 1.0))!;
     }
-    return Color.lerp(mint, rose, (fractionOfGoal - 1).clamp(0.0, 1.0))!;
+    return Color.lerp(mint, red, (fractionOfGoal - 1).clamp(0.0, 1.0))!;
   }
 }
 
@@ -1536,7 +1535,7 @@ class _DailyFeedingStats extends StatelessWidget {
           if (index == 0) return summary;
           if (days.isEmpty) {
             return _Panel(
-              color: palette.lavender,
+              color: palette.blue,
               child: const Text('No feeds logged yet',
                   textAlign: TextAlign.center),
             );
@@ -1556,7 +1555,7 @@ class _DailyFeedingStats extends StatelessWidget {
                       : '$date, ${day.year}';
           final title = day.year == today.year ? date : '$date, ${day.year}';
           return _Panel(
-            color: palette.blush,
+            color: palette.peach,
             padding: EdgeInsets.zero,
             child: CupertinoButton(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -1634,7 +1633,7 @@ class _DailyFeedItems extends StatelessWidget {
         itemBuilder: (context, index) {
           final feed = feeds[index];
           return _Panel(
-            color: palette.blush,
+            color: palette.peach,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: OverflowBar(
               alignment: MainAxisAlignment.spaceBetween,
@@ -1669,7 +1668,7 @@ class _SevenDayAverage extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = _Palette(context);
     return _Panel(
-      color: palette.lavender,
+      color: palette.blue,
       padding: const EdgeInsets.all(20),
       child: MergeSemantics(
         child: Column(
@@ -2289,7 +2288,7 @@ class _FeedEditorState extends State<_FeedEditor> {
           width: 52,
           height: 25,
           decoration: BoxDecoration(
-            color: palette.blush,
+            color: palette.peach,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           ),
         ),
@@ -2351,7 +2350,7 @@ class _FeedEditorState extends State<_FeedEditor> {
                     height: height,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: palette.lavender,
+                      color: palette.blue,
                       borderRadius: BorderRadius.circular(36),
                     ),
                     foregroundDecoration: _volumeFocused
@@ -2503,7 +2502,7 @@ class _FeedEditorState extends State<_FeedEditor> {
             child: Row(children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: palette.blush,
+                  color: palette.peach,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Padding(
@@ -2583,8 +2582,8 @@ class _FeedEditorState extends State<_FeedEditor> {
     return CupertinoButton(
       minimumSize: const Size(48, 48),
       padding: const EdgeInsets.all(12),
-      color: palette.lavender,
-      disabledColor: palette.lavender.withValues(alpha: .45),
+      color: palette.blue,
+      disabledColor: palette.blue.withValues(alpha: .45),
       borderRadius: BorderRadius.circular(14),
       onPressed: enabled ? () => changeAmount(amount + delta) : null,
       child: Icon(
