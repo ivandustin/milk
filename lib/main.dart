@@ -481,7 +481,7 @@ class _DashboardState extends State<Dashboard> {
         builder: (context) {
           final inset = _pageInset(context);
           return _FullPage(
-            title: 'Stomach analysis',
+            title: 'Baby still hungry?',
             child: ListView(
               physics: _pageScrollPhysics,
               padding: EdgeInsets.fromLTRB(inset, 4, inset, 24),
@@ -538,6 +538,10 @@ class _DashboardState extends State<Dashboard> {
     final progress = weightedAmount == null || averageAmount == null
         ? null
         : weightedAmount / averageAmount;
+
+    final remaining = weightedAmount == null || averageAmount == null
+        ? null
+        : math.max(0, averageAmount - weightedAmount).ceil();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -617,13 +621,16 @@ class _DashboardState extends State<Dashboard> {
             ],
           ),
         ),
-        if (weightedAmount != null && averageAmount != null)
-          for (final (label, amount, color) in [
-            ('Estimated milk', weightedAmount.round(), palette.mint),
+        if (weightedAmount != null && remaining != null)
+          for (final (label, amount, color, detail) in [
+            ('Estimated milk', weightedAmount.round(), palette.mint, null),
             (
               'To reach one average feed',
-              math.max(0, averageAmount - weightedAmount).ceil(),
+              remaining,
               palette.peach,
+              remaining > 0
+                  ? 'If your baby is still hungry, about $remaining mL more would bring the estimate to one average feed.'
+                  : 'The estimate has already reached one average feed.',
             ),
           ])
             _Panel(
@@ -637,6 +644,8 @@ class _DashboardState extends State<Dashboard> {
                 children: [
                   Text(label, style: _strong),
                   Text('$amount mL', style: _section.copyWith(fontSize: 26)),
+                  if (detail != null)
+                    Text(detail, style: TextStyle(color: palette.muted)),
                 ],
               ),
             ),
@@ -717,7 +726,7 @@ class _DashboardState extends State<Dashboard> {
               if (reached) ...[
                 const SizedBox(height: 12),
                 _PrimaryAction(
-                  label: 'Stomach analysis',
+                  label: 'Baby still hungry?',
                   onPressed: _showStomachLoad,
                 ),
               ],

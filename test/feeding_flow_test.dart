@@ -544,7 +544,7 @@ void main() {
       await tester.pumpWidget(const Melk());
       await tester.pumpAndSettle();
 
-      final open = find.text('Stomach analysis');
+      final open = find.text('Baby still hungry?');
       if (amount < 400) {
         expect(open, findsNothing);
         expect(find.text('99%'), findsOneWidget);
@@ -554,7 +554,7 @@ void main() {
       expect(open, findsOneWidget);
       await tester.tap(open);
       await tester.pumpAndSettle();
-      expect(find.text('Stomach analysis').hitTestable(), findsOneWidget);
+      expect(find.text('Baby still hungry?').hitTestable(), findsOneWidget);
 
       await tester.tap(find.byIcon(CupertinoIcons.xmark));
       await tester.pumpAndSettle();
@@ -587,7 +587,7 @@ void main() {
 
     await tester.pumpWidget(const Melk());
     await tester.pumpAndSettle();
-    final open = find.text('Stomach analysis');
+    final open = find.text('Baby still hungry?');
     await tester.ensureVisible(open);
     await tester.tap(open);
     await tester.pumpAndSettle();
